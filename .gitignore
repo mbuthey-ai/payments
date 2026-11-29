@@ -226,3 +226,6 @@ __marimo__/
 .venv/
 .env
 .flaskenv
+
+# Relevés bancaires : jamais dans le dépôt
+*.csv

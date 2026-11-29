@@ -240,12 +240,13 @@ def supprimer_paiement(p: Paiement, note: str | None) -> bool:
     """
     if p.supprime:
         raise ErreurValidation({"_": "Ce paiement est déjà supprimé."})
-    if not p.est_valide:
+    note = (note or "").strip()
+    if not p.est_valide and p.source != "import":
         db.session.delete(p)
         db.session.commit()
         return True
-    note = (note or "").strip()
-    if not note:
+    # Une ligne importée n'est jamais effacée : on la garde (barrée) pour qu'un nouvel import ne la recrée pas.
+    if p.est_valide and not note:
         raise ErreurValidation({"note": "Une note est obligatoire pour supprimer un paiement validé."})
     horodatage = maintenant()
     p.supprime = True
@@ -258,20 +259,68 @@ def supprimer_paiement(p: Paiement, note: str | None) -> bool:
             libelle: {"avant": _lisible(champ, getattr(p, champ)), "apres": ""}
             for champ, libelle in CHAMPS_SUIVIS
         },
-        note=note,
+        note=note or "Ligne importée supprimée (brouillon).",
     ))
     db.session.commit()
     return False
 
 
+def classer_transaction(p: Paiement, categorie_id, fournisseur_id, description_id, note: str | None,
+                        memoriser: bool = True) -> Paiement:
+    """Change la catégorie / le fournisseur / la description d'une transaction (surtout importée)."""
+    from .importation import _memoriser, cle_marchand, classer as classer_libelle
+
+    erreurs = {}
+    if p.supprime:
+        erreurs["_"] = "Une transaction supprimée ne peut plus être modifiée."
+    if categorie_id and not db.session.get(Categorie, categorie_id):
+        erreurs["categorie_id"] = "Catégorie inconnue."
+    if not categorie_id and p.source == "saisie":
+        erreurs["categorie_id"] = "Choisissez une catégorie."
+    if fournisseur_id and not db.session.get(Fournisseur, fournisseur_id):
+        erreurs["fournisseur_id"] = "Fournisseur inconnu."
+    desc = db.session.get(Description, description_id) if description_id else None
+    if description_id and not desc:
+        erreurs["description_id"] = "Description inconnue."
+    elif desc and (desc.fournisseur_id, desc.categorie_id) != (fournisseur_id, categorie_id):
+        erreurs["description_id"] = "Cette description n'appartient pas à ce fournisseur et cette catégorie."
+    note = (note or "").strip()
+    if p.est_valide and not note:
+        erreurs["note"] = "Une note est obligatoire pour modifier une transaction validée."
+    if erreurs:
+        raise ErreurValidation(erreurs)
+
+    d = DonneesPaiement(
+        date=p.date, montant=p.montant, devise=p.devise, montant_chf=p.montant_chf, compte_id=p.compte_id,
+        fournisseur_id=fournisseur_id, categorie_id=categorie_id, description_id=description_id, type=p.type,
+    )
+    # modifier_paiement exige les champs d'une saisie ; ici on contrôle nous-mêmes
+    changements = {}
+    for champ in ("categorie_id", "fournisseur_id", "description_id"):
+        libelle = dict(CHAMPS_SUIVIS)[champ]
+        avant, apres = getattr(p, champ), getattr(d, champ)
+        if avant != apres:
+            changements[libelle] = {"avant": _lisible(champ, avant), "apres": _lisible(champ, apres)}
+            setattr(p, champ, apres)
+    if p.est_valide and changements:
+        horodatage = maintenant()
+        p.modifie, p.modifie_le = True, horodatage
+        db.session.add(PaiementHistorique(paiement=p, action="modification", date=horodatage,
+                                          anciennes_valeurs=changements, note=note))
+    if memoriser and categorie_id and p.libelle_banque and p.type not in ("arrondi", "transfert"):
+        _type, marchand = classer_libelle(p.libelle_banque.split(" No carte")[0], p.sens)
+        _memoriser(cle_marchand(marchand), categorie_id, fournisseur_id)
+    db.session.commit()
+    return p
+
+
 # --------------------------------------------------------------------------- mois
 
-def paiements_du_mois(mois: date) -> list[Paiement]:
-    return db.session.scalars(
-        select(Paiement)
-        .where(Paiement.date >= mois, Paiement.date <= dernier_du_mois(mois))
-        .order_by(Paiement.date, Paiement.id)
-    ).all()
+def paiements_du_mois(mois: date, types=None) -> list[Paiement]:
+    q = select(Paiement).where(Paiement.date >= mois, Paiement.date <= dernier_du_mois(mois))
+    if types:
+        q = q.where(Paiement.type.in_(types))
+    return db.session.scalars(q.order_by(Paiement.date, Paiement.id)).all()
 
 
 def ordres_actifs_pour(mois: date) -> list[OrdrePermanent]:
@@ -320,8 +369,8 @@ def generer_ordres_permanents(mois: date) -> tuple[int, int]:
     return crees, ignores
 
 
-def valider_mois(mois: date) -> int:
-    brouillons = [p for p in paiements_du_mois(mois) if p.statut == "brouillon" and not p.supprime]
+def valider_mois(mois: date, types=None) -> int:
+    brouillons = [p for p in paiements_du_mois(mois, types) if p.statut == "brouillon" and not p.supprime]
     incomplets = [p for p in brouillons if p.montant_chf is None]
     if incomplets:
         raise ErreurValidation({

@@ -13,6 +13,8 @@
       {% set ep = request.endpoint or '' %}
       <a href="{{ url_for('paiements.liste') }}" class="{{ 'actif' if ep.startswith('paiements.') }}">Paiements</a>
       <a href="{{ url_for('ordres.liste') }}" class="{{ 'actif' if ep.startswith('ordres.') }}">Ordres permanents</a>
+      <a href="{{ url_for('transactions.liste') }}" class="{{ 'actif' if ep.startswith('transactions.') }}">Toutes les transactions</a>
+      <a href="{{ url_for('imports.index') }}" class="{{ 'actif' if ep.startswith('imports.') }}">Importer</a>
       <a href="{{ url_for('rapports.index') }}" class="{{ 'actif' if ep.startswith('rapports.') }}">Rapports</a>
       <span class="sep"></span>
       <a href="{{ url_for('referentiels.liste', cle='comptes') }}" class="{{ 'actif' if request.view_args and request.view_args.get('cle') == 'comptes' }}">Comptes</a>

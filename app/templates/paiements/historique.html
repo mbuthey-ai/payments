@@ -10,7 +10,7 @@
 </div>
 <div class="carte">
   <p><strong>{{ p.date|date_fr }}</strong> · {{ p.compte.nom }} · {{ p.fournisseur.nom if p.fournisseur else '—' }} ·
-     {{ p.categorie.nom }}{% if p.description %} · {{ p.description.libelle }}{% endif %} · <strong>{{ p.devise }} {{ p.montant|montant }}</strong></p>
+     {{ p.categorie.nom if p.categorie else 'à classer' }}{% if p.description %} · {{ p.description.libelle }}{% endif %} · <strong>{{ p.devise }} {{ p.montant|montant }}</strong></p>
   <p class="aide">Saisi le {{ p.created_at|date_fr }}{% if p.valide_le %} · validé le {{ p.valide_le|date_fr }}{% endif %}</p>
 </div>
 

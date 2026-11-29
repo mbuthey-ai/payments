@@ -25,4 +25,11 @@
     <span class="badge {{ p.statut }}">{{ 'Validé' if p.est_valide else 'Brouillon' }}</span>
     {% if p.modifie %}<a class="badge modifie" href="{{ url_for('paiements.historique', pid=p.id) }}" title="Modifié le {{ p.modifie_le|date_fr }}">Modifié</a>{% endif %}
   {% endif %}
+  {% if p.rapproche %}<span class="badge rapproche" title="Retrouvé sur le relevé bancaire{% if p.date_comptable %} du {{ p.date_comptable|date_fr }}{% endif %}">Rapproché</span>{% endif %}
+  {% if p.source == 'import' %}<span class="badge importe" title="{{ p.libelle_banque }}">Importé</span>{% endif %}
+{% endmacro %}
+
+{% macro type_badge(p) %}
+  {% set classes = {'ordre_permanent': 'op', 'carte': 'carte', 'twint': 'twint', 'revenu': 'revenu', 'remboursement': 'revenu', 'transfert': 'transfert', 'arrondi': 'transfert'} %}
+  <span class="badge {{ classes.get(p.type, 'neutre') }}">{{ TYPES[p.type] }}</span>
 {% endmacro %}

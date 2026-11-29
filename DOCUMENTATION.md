@@ -3,7 +3,7 @@
 Ce document décrit en détail ce que fait l'application. Il sert de référence : chaque évolution future y est
 décrite, et le **journal des modifications** (dernière section) en garde la trace.
 
-- **Version actuelle :** 1.2 (29.11.2026)
+- **Version actuelle :** 1.3 (29.11.2026)
 - **Dépôt :** <https://github.com/mbuthey-ai/payments>
 - **Dossier local :** `~/AgenticAI/Payments`
 
@@ -13,6 +13,9 @@ décrite, et le **journal des modifications** (dernière section) en garde la tr
 
 Saisir à la main tous ses paiements mensuels, suivre lesquels sont des ordres permanents et lesquels sont des
 paiements manuels, puis analyser les dépenses par compte, fournisseur, catégorie et période.
+
+Depuis la version 1.3, le relevé mensuel Raiffeisen (CSV) peut être importé : les dépenses par carte et Twint,
+les revenus, les transferts et les arrondis rejoignent les paiements saisis, sans doublons.
 
 L'application tourne uniquement sur le Mac de l'utilisateur. Il n'y a pas d'accès depuis Internet, pas de
 connexion utilisateur et un seul utilisateur. L'interface est entièrement en français.
@@ -82,6 +85,8 @@ La barre du haut donne accès à toutes les pages :
 | --- | --- |
 | Paiements | Liste des paiements d'un mois (page d'accueil) |
 | Ordres permanents | Définition des ordres permanents |
+| Toutes les transactions | Tout ce qui passe sur les comptes : paiements, carte, Twint, revenus, transferts… (section 10) |
+| Importer | Import d'un relevé bancaire CSV (section 9) |
 | Rapports | Synthèses, comparaisons, exports |
 | Comptes | Liste des comptes bancaires |
 | Fournisseurs | Liste des fournisseurs |
@@ -94,12 +99,19 @@ La barre du haut donne accès à toutes les pages :
 
 Adresse : `/paiements/?mois=AAAA-MM`. Par défaut, le mois en cours.
 
+Cette page ne montre que les **paiements manuels et les ordres permanents** (type `manuel` ou `ordre_permanent`),
+qu'ils aient été saisis ou importés. Les achats par carte et Twint, les revenus et les transferts sont dans
+« Toutes les transactions » (section 10).
+
 - **Navigation :** flèches ‹ › pour le mois précédent ou suivant, ou choix direct d'un mois.
 - **Tuiles de totaux :** total du mois, total des ordres permanents, total des paiements manuels, et montant payé
   en EUR s'il y en a. Tous les totaux sont en CHF et excluent les paiements supprimés.
 - **Tableau :** date, compte, fournisseur, catégorie, description (« — » si vide), type, montant dans sa devise, montant CHF,
   statut et actions (Modifier, Supprimer, Historique).
-- **Badges de statut :** « Brouillon », « Validé », « Modifié » (lien vers l'historique), « Supprimé ».
+- **Badges de statut :** « Brouillon », « Validé », « Modifié » (lien vers l'historique), « Supprimé »,
+  « Importé » (ligne créée par un import) et « Rapproché » (paiement saisi retrouvé dans un relevé).
+- **Ligne importée sans fournisseur :** le nom du bénéficiaire lu dans le relevé est affiché, et la catégorie
+  montre « à classer » tant qu'elle n'est pas choisie. « Modifier » ouvre alors la page de classement (10.3).
   Un paiement supprimé reste affiché, barré et grisé.
 - **Alerte :** si des paiements en EUR n'ont pas encore de montant CHF, un message rouge l'indique et la cellule
   affiche « à compléter ».
@@ -240,11 +252,18 @@ Adresse : `/rapports/`. Trois onglets, avec des filtres communs, un tableau, un 
 | Filtre | Choix |
 | --- | --- |
 | Compte, Fournisseur, Catégorie | Tous ou un seul |
-| Type | Tous, Paiement manuel, Ordre permanent |
+| Mouvements | Dépenses (par défaut), Revenus et remboursements, Transferts et arrondis |
+| Origine | Toutes, ou une famille : Paiements et ordres permanents, Carte et Twint, Autres, … |
+| Type | Tous, ou un type précis (manuel, ordre permanent, carte, Twint, retrait…) |
 | Devise | Toutes (montants en CHF), CHF seulement, EUR seulement (montants en EUR) |
 | Statut | Brouillons et validés, ou validés seulement |
 
 Les paiements supprimés ne sont **jamais** comptés.
+
+**Dépenses** = toutes les sorties d'argent **sauf** les transferts vers les autres comptes et les arrondis
+d'épargne, qui ne sont pas des dépenses. Choisir l'origine « Paiements et ordres permanents » donne les mêmes
+chiffres qu'avant l'import ; « Carte et Twint » isole les achats du quotidien. Les transactions sans catégorie
+sont regroupées sous « (à classer) ».
 
 ### 8.2 Synthèse
 
@@ -279,7 +298,144 @@ en montant et en %. Graphique en barres par année.
 
 Le fichier s'appelle `rapport-<vue>-<date>.xlsx` ou `.csv`.
 
-## 9. Modèle de données
+## 9. Import des relevés bancaires
+
+Adresse : `/imports/` (menu « Importer », ou bouton « Importer un relevé » dans Toutes les transactions).
+
+### 9.1 Fichier accepté
+
+Export CSV de l'e-banking **Raiffeisen Suisse**, tel quel : séparateur `;`, colonnes
+`IBAN;Booked At;Text;Credit/Debit Amount;Balance;Valuta Date`. Les lignes de suite (IBAN vide) complètent le
+libellé de l'opération précédente. L'encodage (Windows ou UTF-8) est reconnu seul. Un autre fichier est refusé avec
+un message clair. Taille maximale : 10 Mo.
+
+Le compte est trouvé grâce à l'**IBAN** du fichier. La première fois, si aucun compte n'a cet IBAN, l'application
+demande de choisir le compte et lui mémorise l'IBAN (champ « IBAN » de la page Comptes).
+
+### 9.2 Lecture de chaque opération
+
+- **Date :** la date de comptabilisation (« Booked At »), comme sur le relevé. La date d'achat reste lisible dans le
+  libellé.
+- **Montant et sens :** négatif = sortie (`debit`), positif = entrée (`credit`). Le montant est enregistré en CHF.
+- **Devise étrangère :** pour « EUR 3.50, taux de change 0.9491 », le montant EUR est gardé pour information
+  (`devise_origine`, `montant_origine`).
+- **Arrondi d'épargne :** « y compris le montant de l'arrondi de CHF 0.30 en faveur de Compte épargne… ». Le
+  montant de l'achat est diminué de l'arrondi, et l'arrondi devient une transaction séparée de type
+  « Arrondi épargne » (catégorie « Épargne (arrondis) »). Le total des deux est égal au débit du relevé.
+- **Type**, d'après le début du libellé :
+
+| Début du libellé | Type | Famille |
+| --- | --- | --- |
+| Paiement … | Paiement manuel (`manuel`) | Paiements et ordres permanents |
+| Ordre permanent … | Ordre permanent (`ordre_permanent`) | Paiements et ordres permanents |
+| Achat … (carte de débit) | Carte (`carte`) | Carte et Twint |
+| Achat TWINT … / Paiement TWINT … | Twint (`twint`) | Carte et Twint |
+| SEPA LSV … | Prélèvement LSV (`prelevement`) | Autres |
+| Retrait … | Retrait d'espèces (`retrait`) | Autres |
+| Prix du paquet … | Frais bancaires (`frais`) | Autres |
+| Crédit … | Revenu (`revenu`) | Revenus et remboursements |
+| Remboursement achat … | Remboursement (`remboursement`) | Revenus et remboursements |
+| Transfert … | Transfert entre comptes (`transfert`) | Transferts et arrondis |
+| (arrondi, voir plus haut) | Arrondi épargne (`arrondi`) | Transferts et arrondis |
+| autre texte | `revenu` pour une entrée, `autre` pour une sortie | |
+
+- **Marchand :** le nom lu dans le libellé (par ex. « Denner Satellit 5095 » pour un achat par carte).
+- **Empreinte :** chaque opération reçoit une empreinte unique (IBAN, date, libellé, montant, et rang si deux
+  opérations sont strictement identiques le même jour). Elle empêche d'importer deux fois la même opération.
+
+### 9.3 Aperçu avant enregistrement
+
+Rien n'est enregistré tant que l'aperçu n'est pas confirmé. Chaque opération est rangée dans l'une de ces
+sections :
+
+| Section | Signification | Décision proposée |
+| --- | --- | --- |
+| **À confirmer** | Un paiement saisi a le même montant, mais la date ou le fournisseur ne correspondent pas assez. Le paiement saisi est affiché à côté. | À choisir obligatoirement : « C'est le même paiement », « Nouvelle transaction » ou « Ignorer » |
+| **Nouvelles transactions** | Aucun paiement saisi correspondant. | Ajouter (ou Ignorer) |
+| **Déjà saisies (rapprochées)** | Correspond à un paiement saisi à la main. | Rapprocher (ou Ajouter / Ignorer) |
+| **Déjà importées** | L'empreinte existe déjà : ligne d'un import précédent. | Rien n'est fait |
+
+**Règle de rapprochement** avec les paiements saisis à la main (non supprimés et pas encore rapprochés) : même
+compte, même sens, montant CHF saisi égal au débit du relevé (arrondi compris), et date à ±15 jours.
+
+- Un seul candidat à 4 jours ou moins **et** un nom cohérent (fournisseur saisi présent dans le libellé) :
+  « Déjà saisie ».
+- Sinon (date plus éloignée, nom différent, ou plusieurs candidats) : « À confirmer ».
+
+**Catégorie proposée** pour chaque nouvelle ligne :
+
+- la catégorie apprise pour ce marchand lors d'un import précédent (voir 9.4) ;
+- sinon une catégorie automatique selon le type : « Retrait d'espèces », « Transferts », « Frais bancaires »,
+  « Revenus », « Épargne (arrondis) ». Ces catégories sont créées au besoin ;
+- sinon « À classer ». La catégorie peut être choisie directement dans l'aperçu.
+
+Le fournisseur est repris s'il existe déjà un fournisseur au nom correspondant. Sinon la ligne n'a pas de
+fournisseur (autorisé pour les lignes importées).
+
+« Annuler l'import » abandonne l'aperçu sans rien enregistrer.
+
+### 9.4 Enregistrement
+
+« Enregistrer l'import » applique les décisions :
+
+- **Rapprocher :** le paiement saisi est conservé tel quel. Il reçoit le libellé du relevé, la date de
+  comptabilisation, l'empreinte et le badge « Rapproché ». Aucune nouvelle ligne n'est créée.
+- **Ajouter :** une transaction est créée avec `source = import`, statut « Brouillon », plus la transaction
+  d'arrondi s'il y en a une.
+- **Ignorer :** rien n'est créé (la ligne pourra être reproposée par un import futur).
+- **Mémoriser les catégories** (case cochée par défaut) : la catégorie choisie pour un marchand sera proposée la
+  prochaine fois (table `regle_categorie`).
+
+L'historique des imports (fichier, compte, période, nombre de lignes ajoutées et rapprochées) est affiché sur la
+page Importer.
+
+## 10. Toutes les transactions
+
+Adresse : `/transactions/?mois=AAAA-MM`.
+
+### 10.1 Page du mois
+
+- **Tuiles :** Dépenses (sorties sans transferts ni arrondis), dont carte et Twint, Revenus (revenus et
+  remboursements), Transferts et arrondis.
+- **Alerte :** nombre de transactions sans catégorie, avec un lien qui les affiche.
+- **Filtres :**
+  - Afficher : toutes, ou une famille (Paiements et ordres permanents, Carte et Twint, Autres, Revenus et
+    remboursements, Transferts et arrondis) ;
+  - Compte ;
+  - Catégorie (ou « À classer ») ;
+  - Recherche dans le fournisseur, la description, la catégorie et le libellé du relevé.
+- **Tableau :** date, compte, libellé (fournisseur et description, ou nom du marchand avec le libellé du relevé en
+  petit), type, catégorie, montant CHF (négatif pour une sortie, vert pour une entrée), statut et actions.
+- **« Valider le mois » :** valide tous les brouillons du mois, tous types confondus.
+
+### 10.2 Types de transactions
+
+| Type | Libellé affiché | Sens habituel |
+| --- | --- | --- |
+| `manuel` | Paiement manuel | sortie |
+| `ordre_permanent` | Ordre permanent | sortie |
+| `carte` | Carte | sortie |
+| `twint` | Twint | sortie |
+| `prelevement` | Prélèvement (LSV) | sortie |
+| `retrait` | Retrait d'espèces | sortie |
+| `frais` | Frais bancaires | sortie |
+| `transfert` | Transfert | sortie |
+| `arrondi` | Arrondi épargne | sortie |
+| `revenu` | Revenu | entrée |
+| `remboursement` | Remboursement | entrée |
+| `autre` | Autre | les deux |
+
+### 10.3 Classer une transaction importée
+
+« Classer » ouvre un formulaire simple : catégorie (obligatoire), fournisseur et description (facultatifs), avec le
+libellé complet du relevé. « Enregistrer et classer la suivante » passe directement à la transaction suivante sans
+catégorie. La catégorie choisie est mémorisée pour ce marchand. Pour une transaction validée, une note est
+obligatoire et la modification est enregistrée dans l'historique, comme pour un paiement.
+
+**Suppression :** une transaction importée est toujours supprimée de façon logique (barrée), même en brouillon,
+pour qu'un nouvel import du même relevé ne la recrée pas. La note est facultative pour un brouillon.
+
+## 11. Modèle de données
 
 Sept tables PostgreSQL. Toutes ont aussi `created_at` et `updated_at`, sauf l'historique qui a sa propre date.
 
@@ -333,15 +489,22 @@ Unique sur (libelle, fournisseur_id, categorie_id).
 | montant_chf | décimal (12,2) | Utilisé pour tous les totaux. Vide seulement pour un ordre EUR pas encore complété. |
 | compte_id | → compte | Obligatoire |
 | fournisseur_id | → fournisseur | Obligatoire sauf si `source = import` |
-| categorie_id | → categorie | Obligatoire |
+| categorie_id | → categorie | Obligatoire sauf si `source = import` (« à classer ») |
 | description_id | → description | Facultative |
-| type | `manuel` / `ordre_permanent` | |
+| type | voir 10.2 | |
+| sens | `debit` / `credit` | Sortie ou entrée d'argent. `debit` par défaut |
 | ordre_permanent_id | → ordre_permanent | Ordre d'origine, si généré |
 | statut | `brouillon` / `valide` | |
 | valide_le | date et heure | |
 | modifie, modifie_le | booléen, date et heure | Marqueur « Modifié » |
 | supprime, supprime_le | booléen, date et heure | Suppression logique |
-| source | `saisie` / `import` | `import` est réservé à l'import bancaire futur |
+| source | `saisie` / `import` | Saisie à la main ou créé par un import |
+| libelle_banque | texte | Libellé complet du relevé |
+| date_comptable | date | Date de comptabilisation du relevé |
+| devise_origine, montant_origine | texte, décimal | Montant en devise étrangère, pour information |
+| import_id | → import_releve | Import qui a créé ou rapproché la ligne |
+| empreinte | texte, unique | Empreinte de l'opération du relevé (anti-doublon) |
+| rapproche | booléen | Paiement saisi retrouvé dans un relevé |
 
 ### paiement_historique
 | Colonne | Type | Remarque |
@@ -353,22 +516,49 @@ Unique sur (libelle, fournisseur_id, categorie_id).
 | anciennes_valeurs | JSON | `{"Montant": {"avant": "79.90", "apres": "89.90"}, …}` avec des valeurs lisibles (noms, pas des numéros) |
 | note | texte | Obligatoire |
 
-La base vérifie elle-même les règles essentielles : montants positifs, devises CHF/EUR, valeurs de type, statut et
-source, jour entre 1 et 31, fournisseur obligatoire pour une saisie manuelle.
+### import_releve
+| Colonne | Type | Remarque |
+| --- | --- | --- |
+| id | entier | Clé |
+| fichier, banque, iban | texte | Nom du fichier, « Raiffeisen », IBAN lu |
+| compte_id | → compte | |
+| date_import | date et heure | |
+| periode_debut, periode_fin | date | Première et dernière opération |
+| statut | `apercu` / `termine` / `annule` | |
+| nb_lignes, nb_ajoutees, nb_rapprochees | entier | |
 
-## 10. Organisation du code
+### import_ligne
+Une ligne par opération lue, pour l'aperçu : date, date_comptable, libelle, montant, sens, arrondi, devise_origine,
+montant_origine, type, marchand, cle_marchand, empreinte, etat (`nouveau` / `rapproche` / `incertain` /
+`doublon`), paiement_id (paiement saisi correspondant), categorie_id et fournisseur_id proposés.
+
+### regle_categorie
+| Colonne | Type | Remarque |
+| --- | --- | --- |
+| cle_marchand | texte, unique | Nom du marchand simplifié (majuscules, sans chiffres, 4 mots au plus), par ex. `DENNER SATELLIT` |
+| categorie_id | → categorie | Catégorie à proposer |
+| fournisseur_id | → fournisseur | Facultatif |
+
+La base vérifie elle-même les règles essentielles : montants positifs, devises CHF/EUR, valeurs de type, sens,
+statut et source, jour entre 1 et 31, fournisseur et catégorie obligatoires pour une saisie manuelle, empreinte
+unique.
+
+## 12. Organisation du code
 
 | Fichier ou dossier | Contenu |
 | --- | --- |
 | `run.py` | Lancement sur 127.0.0.1:5001 |
 | `app/__init__.py` | Création de l'application, configuration |
-| `app/models.py` | Tables (section 9) |
+| `app/models.py` | Tables (section 11) |
 | `app/services.py` | Règles métier : lecture et contrôle du formulaire, création, modification avec historique, suppression, génération des ordres permanents, validation du mois |
 | `app/rapports.py` | Requêtes de rapports et exports CSV / Excel |
 | `app/filters.py` | Formats d'affichage : `1'234.50`, `29.11.2026`, noms des mois |
 | `app/cli.py` | Commande `flask --app app creer-base` |
 | `app/routes/paiements.py` | Pages Paiements |
 | `app/routes/ordres.py` | Pages Ordres permanents |
+| `app/routes/transactions.py` | Page Toutes les transactions et classement |
+| `app/routes/imports.py` | Pages Importer et aperçu de l'import |
+| `app/importation.py` | Lecture du CSV Raiffeisen, classement par type, rapprochement, enregistrement de l'import |
 | `app/routes/referentiels.py` | Pages Comptes, Fournisseurs, Catégories, Descriptions |
 | `app/routes/rapports.py` | Page Rapports |
 | `app/routes/api.py` | Points d'accès JSON : descriptions par fournisseur + catégorie, ajout rapide |
@@ -384,26 +574,26 @@ createdb paiements_test        # une seule fois
 python -m pytest
 ```
 
-25 tests couvrent : formats de montants, saisie et contrôles, description facultative (paiements et ordres), EUR et montant CHF, ajout rapide et liste des
+30 tests couvrent : formats de montants, saisie et contrôles, description facultative (paiements et ordres), EUR et montant CHF, ajout rapide et liste des
 descriptions, génération des ordres permanents (doublons, période, actif, fin de mois, changement de montant),
 validation du mois, modification avec note et historique, suppression d'un brouillon et d'un paiement validé,
-rapports (synthèse, filtres, comparaisons) et exports.
+rapports (synthèse, filtres, comparaisons) et exports, ainsi que l'import (lecture et classement d'un relevé
+fictif, IBAN et choix du compte, rapprochement, arrondis, doublons à la réimportation, catégories apprises, pages et
+totaux). Les tests utilisent un relevé fictif : aucun vrai relevé n'est jamais mis dans le dépôt.
 
-## 11. Évolutions prévues
+## 13. Évolutions prévues
 
-- **Import des relevés bancaires Raiffeisen (CSV).** Le relevé mensuel contient les ordres permanents, les
-  paiements par carte et les paiements Twint. L'import devra reconnaître les paiements déjà saisis (même compte,
-  même montant, date proche), n'ajouter que les autres, et demander confirmation pour les cas douteux. Les lignes
-  importées auront `source = import` et pourront ne pas avoir de fournisseur. À préciser à partir d'un exemple de
-  fichier.
+- Aucune pour l'instant. Idées possibles : traiter la facture de carte de crédit (Swisscard) comme un transfert
+  plutôt qu'une dépense ; importer les relevés d'autres banques.
 
-## 12. Journal des modifications
+## 14. Journal des modifications
 
 Ajouter une entrée en haut de ce tableau pour chaque évolution, et mettre à jour les sections concernées
 ci-dessus.
 
 | Version | Date | Modification |
 | --- | --- | --- |
+| 1.3 | 29.11.2026 | Import des relevés CSV Raiffeisen avec aperçu, rapprochement des paiements saisis, arrondis d'épargne séparés et catégories apprises par marchand (section 9). Nouvelle page « Toutes les transactions » avec filtres et classement (section 10). Nouveaux types de transactions et sens débit/crédit. Rapports : filtres Mouvements et Origine ; les transferts et arrondis ne comptent plus comme dépenses. Migration `c3d4e5f6a7b8`. |
 | 1.2 | 29.11.2026 | La description devient aussi facultative pour les ordres permanents. Un ordre sans description génère des paiements sans description. Migration `b2c3d4e5f6a7`. |
 | 1.1 | 29.11.2026 | La description d'un paiement devient facultative (saisie et modification). Les paiements sans description affichent « — » et sont regroupés sous « (sans description) » dans les rapports. Migration `a1b2c3d4e5f6`. |
 | 1.0 | 29.11.2026 | Première version : saisie des paiements, listes avec ajout rapide, ordres permanents générés mois par mois, validation du mois, modifications et suppressions avec note et historique, rapports (synthèse, mois par mois, année par année) avec graphiques et exports Excel/CSV. ([PR #1](https://github.com/mbuthey-ai/payments/pull/1)) |

@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 
 from . import db
 from .filters import MOIS
-from .models import TYPES, Categorie, Compte, Description, Fournisseur, Paiement
+from .models import FAMILLES, TYPES, TYPES_TRANSFERT, Categorie, Compte, Description, Fournisseur, Paiement
 
 GROUPES = {
     "categorie": "Catégorie",
@@ -37,6 +37,8 @@ class Filtres:
     type: str = ""
     devise: str = ""      # "" = tout en CHF, "CHF" = seulement CHF, "EUR" = seulement EUR (en EUR)
     statut: str = ""      # "" = tous, "valide" = validés seulement
+    mouvement: str = "depenses"  # depenses | revenus | transferts
+    famille: str = ""     # clé de FAMILLES ou ""
 
     @property
     def unite(self) -> str:
@@ -51,6 +53,14 @@ def expression_montant(f: Filtres):
 
 def appliquer_filtres(q, f: Filtres, avec_periode: bool = True):
     q = q.where(Paiement.supprime.is_(False))
+    if f.mouvement == "revenus":
+        q = q.where(Paiement.sens == "credit")
+    elif f.mouvement == "transferts":
+        q = q.where(Paiement.type.in_(TYPES_TRANSFERT))
+    else:  # dépenses : sorties d'argent, sans les transferts vers ses propres comptes
+        q = q.where(Paiement.sens == "debit", Paiement.type.not_in(TYPES_TRANSFERT))
+    if f.famille in FAMILLES:
+        q = q.where(Paiement.type.in_(FAMILLES[f.famille][1]))
     if avec_periode and f.debut:
         q = q.where(Paiement.date >= f.debut)
     if avec_periode and f.fin:
@@ -73,7 +83,7 @@ def appliquer_filtres(q, f: Filtres, avec_periode: bool = True):
 def _colonne(groupe: str):
     """(expression SQL de regroupement, jointure nécessaire)"""
     if groupe == "categorie":
-        return Categorie.nom, (Categorie, Paiement.categorie_id == Categorie.id)
+        return func.coalesce(Categorie.nom, "(à classer)"), (Categorie, Paiement.categorie_id == Categorie.id)
     if groupe == "compte":
         return Compte.nom, (Compte, Paiement.compte_id == Compte.id)
     if groupe == "fournisseur":

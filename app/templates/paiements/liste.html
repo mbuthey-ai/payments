@@ -46,8 +46,8 @@
     <tr class="{{ 'supprime' if p.supprime }}">
       <td class="barre-texte">{{ p.date|date_fr }}</td>
       <td class="barre-texte">{{ p.compte.nom }}</td>
-      <td class="barre-texte">{{ p.fournisseur.nom if p.fournisseur else '—' }}</td>
-      <td class="barre-texte">{{ p.categorie.nom }}</td>
+      <td class="barre-texte">{% if p.fournisseur %}{{ p.fournisseur.nom }}{% elif p.libelle_banque %}<span title="{{ p.libelle_banque }}">{{ p.libelle }}</span>{% else %}—{% endif %}</td>
+      <td class="barre-texte">{% if p.categorie %}{{ p.categorie.nom }}{% else %}<span class="badge alerte">à classer</span>{% endif %}</td>
       <td class="barre-texte">{{ p.description.libelle if p.description else '—' }}</td>
       <td>{% if p.type == 'ordre_permanent' %}<span class="badge op">Ordre permanent</span>{% else %}Manuel{% endif %}</td>
       <td class="nombre barre-texte">{{ p.devise }} {{ p.montant|montant }}</td>

@@ -3,7 +3,7 @@ from datetime import date
 
 from flask import Blueprint, Response, render_template, request
 
-from ..models import TYPES
+from ..models import FAMILLES, TYPES
 from ..rapports import (
     GROUPES, Filtres, comparaison_annuelle, comparaison_mensuelle, export_csv, export_xlsx,
     synthese, tableau_export,
@@ -32,6 +32,8 @@ def _lire_filtres(args) -> tuple[Filtres, dict]:
         type=args.get("type") if args.get("type") in TYPES else "",
         devise=args.get("devise") if args.get("devise") in ("CHF", "EUR") else "",
         statut="valide" if args.get("statut") == "valide" else "",
+        mouvement=args.get("mouvement") if args.get("mouvement") in ("revenus", "transferts") else "depenses",
+        famille=args.get("famille") if args.get("famille") in FAMILLES else "",
     )
     if periode == "mois":
         f.debut = date(annee, mois, 1)
@@ -90,6 +92,6 @@ def index():
     args_export["vue"] = vue
     return render_template(
         "rapports/index.html", vue=vue, f=f, choix=choix, resultat=resultat, titre=titre,
-        groupes=GROUPES, periodes=PERIODES, types=TYPES, args_export=args_export,
+        groupes=GROUPES, periodes=PERIODES, types=TYPES, familles=FAMILLES, args_export=args_export,
         annees=list(range(date.today().year - 10, date.today().year + 2)), **toutes_listes(),
     )

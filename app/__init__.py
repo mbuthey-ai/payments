@@ -18,6 +18,7 @@ def create_app(config: dict | None = None) -> Flask:
         SQLALCHEMY_DATABASE_URI=os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL),
         SECRET_KEY=os.environ.get("SECRET_KEY", secrets.token_hex(16)),
         JSON_AS_ASCII=False,
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # relevés jusqu'à 10 Mo
     )
     if config:
         app.config.update(config)
@@ -28,6 +29,8 @@ def create_app(config: dict | None = None) -> Flask:
     from . import models  # noqa: F401  (enregistre les modèles)
     from .filters import register_filters
     from .routes.api import bp as api_bp
+    from .routes.imports import bp as imports_bp
+    from .routes.transactions import bp as transactions_bp
     from .routes.ordres import bp as ordres_bp
     from .routes.paiements import bp as paiements_bp
     from .routes.rapports import bp as rapports_bp
@@ -41,6 +44,8 @@ def create_app(config: dict | None = None) -> Flask:
     app.register_blueprint(referentiels_bp)
     app.register_blueprint(rapports_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(transactions_bp)
+    app.register_blueprint(imports_bp)
 
     @app.route("/")
     def index():

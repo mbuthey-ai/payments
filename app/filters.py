@@ -49,3 +49,5 @@ def register_filters(app):
     app.jinja_env.filters["mois_fr"] = mois_fr
     app.jinja_env.filters["pourcentage"] = pourcentage
     app.jinja_env.globals["MOIS"] = MOIS
+    from .models import TYPES
+    app.jinja_env.globals["TYPES"] = TYPES
