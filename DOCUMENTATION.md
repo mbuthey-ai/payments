@@ -3,7 +3,7 @@
 Ce document décrit en détail ce que fait l'application. Il sert de référence : chaque évolution future y est
 décrite, et le **journal des modifications** (dernière section) en garde la trace.
 
-- **Version actuelle :** 1.0 (29.11.2026)
+- **Version actuelle :** 1.1 (29.11.2026)
 - **Dépôt :** <https://github.com/mbuthey-ai/payments>
 - **Dossier local :** `~/AgenticAI/Payments`
 
@@ -97,7 +97,7 @@ Adresse : `/paiements/?mois=AAAA-MM`. Par défaut, le mois en cours.
 - **Navigation :** flèches ‹ › pour le mois précédent ou suivant, ou choix direct d'un mois.
 - **Tuiles de totaux :** total du mois, total des ordres permanents, total des paiements manuels, et montant payé
   en EUR s'il y en a. Tous les totaux sont en CHF et excluent les paiements supprimés.
-- **Tableau :** date, compte, fournisseur, catégorie, description, type, montant dans sa devise, montant CHF,
+- **Tableau :** date, compte, fournisseur, catégorie, description (« — » si vide), type, montant dans sa devise, montant CHF,
   statut et actions (Modifier, Supprimer, Historique).
 - **Badges de statut :** « Brouillon », « Validé », « Modifié » (lien vers l'historique), « Supprimé ».
   Un paiement supprimé reste affiché, barré et grisé.
@@ -118,7 +118,7 @@ Adresse : `/paiements/nouveau`.
 | Date | Calendrier | Obligatoire. Par défaut aujourd'hui (ou le 1er du mois affiché). |
 | Fournisseur | Liste + bouton « + » | Obligatoire pour une saisie manuelle. Pourra être vide pour un paiement importé. |
 | Catégorie | Liste + bouton « + » | Obligatoire. |
-| Description | Liste + bouton « + » | Obligatoire. La liste ne montre que les descriptions du fournisseur **et** de la catégorie choisis. S'il n'y en a qu'une, elle est choisie automatiquement. |
+| Description | Liste + bouton « + » | **Facultative** (« — Aucune — » par défaut). La liste ne montre que les descriptions du fournisseur **et** de la catégorie choisis. Si une description est choisie, elle doit appartenir à ce fournisseur et cette catégorie. |
 | Montant | Nombre | Obligatoire, supérieur à 0. Accepte `1250.50`, `1250,50` et `1'250.50`. |
 | Devise | CHF / EUR | CHF par défaut. |
 | Montant CHF | Nombre | Visible et obligatoire seulement en EUR : le montant débité en CHF, tel qu'affiché dans l'e-banking. En CHF, il est égal au montant. |
@@ -180,7 +180,7 @@ Adresse : `/ordres-permanents/`. On saisit chaque ordre permanent une fois, en g
 
 | Champ | Règles |
 | --- | --- |
-| Compte, Fournisseur, Catégorie, Description | Obligatoires, avec ajout rapide « + » comme pour un paiement. |
+| Compte, Fournisseur, Catégorie, Description | Obligatoires (la description aussi, contrairement à un paiement), avec ajout rapide « + ». |
 | Montant, Devise | Montant supérieur à 0, CHF ou EUR. |
 | Jour du mois | 1 à 31. Pour un mois plus court, le dernier jour du mois est utilisé (31 → 28 ou 29 février). |
 | Premier mois | Obligatoire (mois et année). |
@@ -249,7 +249,8 @@ Les paiements supprimés ne sont **jamais** comptés.
 - **Période :** un mois, une année ou une période libre (du … au …).
 - **Regrouper par** puis **par** (deuxième niveau facultatif) : catégorie, compte, fournisseur, description, type,
   mois ou année.
-- **Tableau :** une ligne par groupe avec le nombre de paiements et le total, puis le total général.
+- **Tableau :** une ligne par groupe avec le nombre de paiements et le total, puis le total général. Regroupés par
+  description, les paiements sans description apparaissent sous « (sans description) ».
 - **Tri :** chronologique si le premier regroupement est le mois ou l'année, sinon du plus gros au plus petit
   montant.
 - **Graphique :** barres horizontales pour les catégories, comptes, fournisseurs… et barres verticales pour les
@@ -330,7 +331,7 @@ Unique sur (libelle, fournisseur_id, categorie_id).
 | compte_id | → compte | Obligatoire |
 | fournisseur_id | → fournisseur | Obligatoire sauf si `source = import` |
 | categorie_id | → categorie | Obligatoire |
-| description_id | → description | Obligatoire |
+| description_id | → description | Facultative |
 | type | `manuel` / `ordre_permanent` | |
 | ordre_permanent_id | → ordre_permanent | Ordre d'origine, si généré |
 | statut | `brouillon` / `valide` | |
@@ -380,7 +381,7 @@ createdb paiements_test        # une seule fois
 python -m pytest
 ```
 
-23 tests couvrent : formats de montants, saisie et contrôles, EUR et montant CHF, ajout rapide et liste des
+24 tests couvrent : formats de montants, saisie et contrôles, description facultative, EUR et montant CHF, ajout rapide et liste des
 descriptions, génération des ordres permanents (doublons, période, actif, fin de mois, changement de montant),
 validation du mois, modification avec note et historique, suppression d'un brouillon et d'un paiement validé,
 rapports (synthèse, filtres, comparaisons) et exports.
@@ -400,4 +401,5 @@ ci-dessus.
 
 | Version | Date | Modification |
 | --- | --- | --- |
+| 1.1 | 29.11.2026 | La description d'un paiement devient facultative (saisie et modification). Les paiements sans description affichent « — » et sont regroupés sous « (sans description) » dans les rapports. Migration `a1b2c3d4e5f6`. Les ordres permanents gardent une description obligatoire. |
 | 1.0 | 29.11.2026 | Première version : saisie des paiements, listes avec ajout rapide, ordres permanents générés mois par mois, validation du mois, modifications et suppressions avec note et historique, rapports (synthèse, mois par mois, année par année) avec graphiques et exports Excel/CSV. ([PR #1](https://github.com/mbuthey-ai/payments/pull/1)) |

@@ -68,10 +68,13 @@
     const rep = await fetch(`/api/descriptions?fournisseur_id=${f}&categorie_id=${c}`);
     const liste = await rep.json();
     description.disabled = false;
-    description.add(new Option(liste.length ? "— Choisir —" : "Aucune description : ajoutez-en une avec +", ""));
+    const facultative = form.hasAttribute("data-description-facultative");
+    const vide = facultative ? "— Aucune —"
+      : (liste.length ? "— Choisir —" : "Aucune description : ajoutez-en une avec +");
+    description.add(new Option(vide, ""));
     liste.forEach((d) => description.add(new Option(d.nom, d.id)));
     if (liste.some((d) => String(d.id) === actuelle)) description.value = actuelle;
-    else if (liste.length === 1) description.value = String(liste[0].id);
+    else if (liste.length === 1 && !facultative) description.value = String(liste[0].id);
   }
   fournisseur.addEventListener("change", chargerDescriptions);
   categorie.addEventListener("change", chargerDescriptions);

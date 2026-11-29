@@ -7,7 +7,7 @@
   {% if paiement %}{{ badges(paiement) }}{% endif %}
 </div>
 {% if erreurs.get('_') %}<div class="flash erreur">{{ erreurs['_'] }}</div>{% endif %}
-<form method="post" class="carte" data-saisie>
+<form method="post" class="carte" data-saisie data-description-facultative>
   <div class="formulaire">
     {{ choix('compte_id', 'Compte', comptes, d.compte_id, erreurs, 'comptes', 'Nouveau compte') }}
 
@@ -21,8 +21,8 @@
     {{ choix('categorie_id', 'Catégorie', categories, d.categorie_id, erreurs, 'categories', 'Nouvelle catégorie') }}
 
     <div class="plein">
-    {{ choix('description_id', 'Description', descriptions, d.description_id, erreurs, 'descriptions', 'Nouvelle description') }}
-    <p class="aide">La liste dépend du fournisseur et de la catégorie choisis.</p>
+    {{ choix('description_id', 'Description (facultatif)', descriptions, d.description_id, erreurs, 'descriptions', 'Nouvelle description', vide='— Aucune —') }}
+    <p class="aide">Facultatif. La liste dépend du fournisseur et de la catégorie choisis.</p>
     </div>
 
     <div class="champ {{ 'en-erreur' if erreurs.get('montant') }}">

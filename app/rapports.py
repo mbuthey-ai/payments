@@ -80,7 +80,8 @@ def _colonne(groupe: str):
         return func.coalesce(Fournisseur.nom, "(sans fournisseur)"), (
             Fournisseur, Paiement.fournisseur_id == Fournisseur.id)
     if groupe == "description":
-        return Description.libelle, (Description, Paiement.description_id == Description.id)
+        return func.coalesce(Description.libelle, "(sans description)"), (
+            Description, Paiement.description_id == Description.id)
     if groupe == "type":
         return Paiement.type, None
     if groupe == "mois":

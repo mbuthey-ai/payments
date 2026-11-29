@@ -140,10 +140,11 @@ def lire_formulaire_paiement(form) -> DonneesPaiement:
         e["fournisseur_id"] = "Choisissez un fournisseur."
     if not d.categorie_id or not db.session.get(Categorie, d.categorie_id):
         e["categorie_id"] = "Choisissez une catégorie."
+    # description facultative ; si elle est choisie, elle doit correspondre au fournisseur + catégorie
     desc = db.session.get(Description, d.description_id) if d.description_id else None
-    if not desc:
-        e["description_id"] = "Choisissez une description."
-    elif (desc.fournisseur_id, desc.categorie_id) != (d.fournisseur_id, d.categorie_id):
+    if d.description_id and not desc:
+        e["description_id"] = "Description inconnue."
+    elif desc and (desc.fournisseur_id, desc.categorie_id) != (d.fournisseur_id, d.categorie_id):
         e["description_id"] = "Cette description n'appartient pas à ce fournisseur et cette catégorie."
     if d.type not in TYPES:
         e["type"] = "Type inconnu."
