@@ -3,7 +3,7 @@
 Ce document décrit en détail ce que fait l'application. Il sert de référence : chaque évolution future y est
 décrite, et le **journal des modifications** (dernière section) en garde la trace.
 
-- **Version actuelle :** 1.3 (29.11.2026)
+- **Version actuelle :** 1.4 (29.11.2026)
 - **Dépôt :** <https://github.com/mbuthey-ai/payments>
 - **Dossier local :** `~/AgenticAI/Payments`
 
@@ -37,6 +37,25 @@ connexion utilisateur et un seul utilisateur. L'interface est entièrement en fr
 ## 3. Démarrage et installation
 
 ### Lancer l'application
+
+**Le plus simple :** double-cliquer sur **`Lancer Mes paiements.command`** dans le dossier
+`~/AgenticAI/Payments` (Finder). Le fichier :
+
+1. ouvre simplement le navigateur si l'application tourne déjà ;
+2. démarre Postgres.app s'il n'est pas lancé, et attend que la base réponde ;
+3. démarre l'application en arrière-plan (journal dans `app.log`) ;
+4. ouvre <http://127.0.0.1:5001> dès qu'elle répond.
+
+La fenêtre du Terminal peut ensuite être fermée : l'application continue de tourner. En cas de problème, la fenêtre
+reste ouverte avec le message d'erreur.
+
+Pour l'arrêter : double-cliquer sur **`Arrêter Mes paiements.command`** (ou `kill $(lsof -ti tcp:5001 -sTCP:LISTEN)` dans le
+Terminal).
+
+La première fois, macOS peut refuser d'ouvrir le fichier : clic droit sur le fichier, puis « Ouvrir », puis
+confirmer. Astuce : glisser le fichier dans le Dock pour lancer l'application d'un clic.
+
+**À la main**, dans le Terminal :
 
 ```bash
 cd ~/AgenticAI/Payments
@@ -548,6 +567,8 @@ unique.
 | Fichier ou dossier | Contenu |
 | --- | --- |
 | `run.py` | Lancement sur 127.0.0.1:5001 |
+| `Lancer Mes paiements.command` | Lanceur à double-cliquer (Postgres.app, application, navigateur) |
+| `Arrêter Mes paiements.command` | Arrête l'application (port 5001) |
 | `app/__init__.py` | Création de l'application, configuration |
 | `app/models.py` | Tables (section 11) |
 | `app/services.py` | Règles métier : lecture et contrôle du formulaire, création, modification avec historique, suppression, génération des ordres permanents, validation du mois |
@@ -593,6 +614,7 @@ ci-dessus.
 
 | Version | Date | Modification |
 | --- | --- | --- |
+| 1.4 | 29.11.2026 | Lanceur à double-cliquer `Lancer Mes paiements.command` et fichier `Arrêter Mes paiements.command` (section 3). |
 | 1.3 | 29.11.2026 | Import des relevés CSV Raiffeisen avec aperçu, rapprochement des paiements saisis, arrondis d'épargne séparés et catégories apprises par marchand (section 9). Nouvelle page « Toutes les transactions » avec filtres et classement (section 10). Nouveaux types de transactions et sens débit/crédit. Rapports : filtres Mouvements et Origine ; les transferts et arrondis ne comptent plus comme dépenses. Migration `c3d4e5f6a7b8`. |
 | 1.2 | 29.11.2026 | La description devient aussi facultative pour les ordres permanents. Un ordre sans description génère des paiements sans description. Migration `b2c3d4e5f6a7`. |
 | 1.1 | 29.11.2026 | La description d'un paiement devient facultative (saisie et modification). Les paiements sans description affichent « — » et sont regroupés sous « (sans description) » dans les rapports. Migration `a1b2c3d4e5f6`. |

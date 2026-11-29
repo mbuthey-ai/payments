@@ -229,3 +229,4 @@ __marimo__/
 
 # Relevés bancaires : jamais dans le dépôt
 *.csv
+.DS_Store
