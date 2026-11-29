@@ -3,7 +3,7 @@
 Ce document décrit en détail ce que fait l'application. Il sert de référence : chaque évolution future y est
 décrite, et le **journal des modifications** (dernière section) en garde la trace.
 
-- **Version actuelle :** 1.1 (29.11.2026)
+- **Version actuelle :** 1.2 (29.11.2026)
 - **Dépôt :** <https://github.com/mbuthey-ai/payments>
 - **Dossier local :** `~/AgenticAI/Payments`
 
@@ -180,14 +180,16 @@ Adresse : `/ordres-permanents/`. On saisit chaque ordre permanent une fois, en g
 
 | Champ | Règles |
 | --- | --- |
-| Compte, Fournisseur, Catégorie, Description | Obligatoires (la description aussi, contrairement à un paiement), avec ajout rapide « + ». |
+| Compte, Fournisseur, Catégorie | Obligatoires, avec ajout rapide « + » comme pour un paiement. |
+| Description | **Facultative** (« — Aucune — » par défaut), avec ajout rapide « + ». Si elle est choisie, elle doit appartenir au fournisseur et à la catégorie. |
 | Montant, Devise | Montant supérieur à 0, CHF ou EUR. |
 | Jour du mois | 1 à 31. Pour un mois plus court, le dernier jour du mois est utilisé (31 → 28 ou 29 février). |
 | Premier mois | Obligatoire (mois et année). |
 | Dernier mois | Facultatif. Vide = sans fin. Doit suivre le premier mois. |
 | Actif | Un ordre inactif n'est plus généré. |
 
-La liste montre tous les ordres (actifs d'abord) et le total mensuel des ordres actifs en CHF.
+La liste montre tous les ordres (actifs d'abord, « — » si sans description) et le total mensuel des ordres actifs
+en CHF.
 
 **Changer le montant :** on modifie l'ordre permanent lui-même. Les paiements déjà générés gardent leur montant ;
 les mois générés ensuite utilisent le nouveau.
@@ -204,7 +206,7 @@ Sur la page d'un mois, le bouton « Générer les ordres permanents » crée un 
   recréé.
 
 Le paiement créé reprend le compte, le fournisseur, la catégorie, la description, le montant et la devise de
-l'ordre, avec le type « Ordre permanent » et un lien vers l'ordre. Pour un ordre en EUR, le montant CHF reste
+l'ordre (sans description si l'ordre n'en a pas), avec le type « Ordre permanent » et un lien vers l'ordre. Pour un ordre en EUR, le montant CHF reste
 « à compléter » : il faut modifier le paiement pour l'ajouter avant de valider le mois.
 
 ## 7. Listes (référentiels)
@@ -312,7 +314,8 @@ Unique sur (libelle, fournisseur_id, categorie_id).
 | Colonne | Type | Remarque |
 | --- | --- | --- |
 | id | entier | Clé |
-| compte_id, fournisseur_id, categorie_id, description_id | liens | Obligatoires |
+| compte_id, fournisseur_id, categorie_id | liens | Obligatoires |
+| description_id | → description | Facultative |
 | montant | décimal (12,2) | > 0 |
 | devise | CHF / EUR | |
 | jour_du_mois | entier | 1 à 31 |
@@ -381,7 +384,7 @@ createdb paiements_test        # une seule fois
 python -m pytest
 ```
 
-24 tests couvrent : formats de montants, saisie et contrôles, description facultative, EUR et montant CHF, ajout rapide et liste des
+25 tests couvrent : formats de montants, saisie et contrôles, description facultative (paiements et ordres), EUR et montant CHF, ajout rapide et liste des
 descriptions, génération des ordres permanents (doublons, période, actif, fin de mois, changement de montant),
 validation du mois, modification avec note et historique, suppression d'un brouillon et d'un paiement validé,
 rapports (synthèse, filtres, comparaisons) et exports.
@@ -401,5 +404,6 @@ ci-dessus.
 
 | Version | Date | Modification |
 | --- | --- | --- |
-| 1.1 | 29.11.2026 | La description d'un paiement devient facultative (saisie et modification). Les paiements sans description affichent « — » et sont regroupés sous « (sans description) » dans les rapports. Migration `a1b2c3d4e5f6`. Les ordres permanents gardent une description obligatoire. |
+| 1.2 | 29.11.2026 | La description devient aussi facultative pour les ordres permanents. Un ordre sans description génère des paiements sans description. Migration `b2c3d4e5f6a7`. |
+| 1.1 | 29.11.2026 | La description d'un paiement devient facultative (saisie et modification). Les paiements sans description affichent « — » et sont regroupés sous « (sans description) » dans les rapports. Migration `a1b2c3d4e5f6`. |
 | 1.0 | 29.11.2026 | Première version : saisie des paiements, listes avec ajout rapide, ordres permanents générés mois par mois, validation du mois, modifications et suppressions avec note et historique, rapports (synthèse, mois par mois, année par année) avec graphiques et exports Excel/CSV. ([PR #1](https://github.com/mbuthey-ai/payments/pull/1)) |

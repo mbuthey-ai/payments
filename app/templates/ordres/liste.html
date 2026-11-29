@@ -22,7 +22,7 @@
       <td>{{ o.compte.nom }}</td>
       <td>{{ o.fournisseur.nom }}</td>
       <td>{{ o.categorie.nom }}</td>
-      <td>{{ o.description.libelle }}</td>
+      <td>{{ o.description.libelle if o.description else '—' }}</td>
       <td class="nombre">{{ o.devise }} {{ o.montant|montant }}</td>
       <td>dès {{ o.mois_debut|mois_fr }}{% if o.mois_fin %} jusqu'à {{ o.mois_fin|mois_fr }}{% endif %}</td>
       <td>{% if o.actif %}<span class="badge valide">Actif</span>{% else %}<span class="badge inactif">Inactif</span>{% endif %}</td>
