@@ -1,0 +1,28 @@
+{% macro choix(nom, libelle, elements, valeur, erreurs, ajout=None, titre_ajout=None, vide="— Choisir —") %}
+<div class="champ {{ 'en-erreur' if erreurs.get(nom) }}">
+  <label for="{{ nom }}">{{ libelle }}</label>
+  <div class="avec-ajout">
+    <select name="{{ nom }}" id="{{ nom }}">
+      <option value="">{{ vide }}</option>
+      {% for e in elements %}
+        <option value="{{ e.id }}" {{ 'selected' if e.id == valeur }}>{{ e.nom }}{{ ' (inactif)' if not e.actif }}</option>
+      {% endfor %}
+    </select>
+    {% if ajout %}
+      <button type="button" class="secondaire bouton-plus" data-ajout="{{ ajout }}" data-cible="{{ nom }}"
+              data-titre="{{ titre_ajout }}" title="{{ titre_ajout }}">+</button>
+    {% endif %}
+  </div>
+  {% if erreurs.get(nom) %}<p class="erreur">{{ erreurs[nom] }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro erreur(erreurs, nom) %}{% if erreurs.get(nom) %}<p class="erreur">{{ erreurs[nom] }}</p>{% endif %}{% endmacro %}
+
+{% macro badges(p) %}
+  {% if p.supprime %}<span class="badge supprime" title="Supprimé le {{ p.supprime_le|date_fr }}">Supprimé</span>
+  {% else %}
+    <span class="badge {{ p.statut }}">{{ 'Validé' if p.est_valide else 'Brouillon' }}</span>
+    {% if p.modifie %}<a class="badge modifie" href="{{ url_for('paiements.historique', pid=p.id) }}" title="Modifié le {{ p.modifie_le|date_fr }}">Modifié</a>{% endif %}
+  {% endif %}
+{% endmacro %}
