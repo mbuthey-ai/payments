@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from .. import db
 from ..filters import mois_fr
-from ..models import DEVISES, TYPES, Description, Paiement
+from ..models import DEVISES, TYPES, TYPES_PAIEMENTS, Description, Paiement
 from ..services import (
     DonneesPaiement, ErreurValidation, creer_paiement, generer_ordres_permanents,
     lire_formulaire_paiement, mois_precedent, mois_suivant, modifier_paiement,
@@ -24,7 +24,7 @@ def _cle(mois: date) -> str:
 @bp.route("/")
 def liste():
     mois = parse_mois(request.args.get("mois"))
-    paiements = paiements_du_mois(mois)
+    paiements = paiements_du_mois(mois, TYPES_PAIEMENTS)
     actifs = [p for p in paiements if not p.supprime]
     deja_generes = {p.ordre_permanent_id for p in paiements if p.ordre_permanent_id}
     ordres_a_generer = [o for o in ordres_actifs_pour(mois) if o.id not in deja_generes]
@@ -103,6 +103,12 @@ def nouveau():
     return _formulaire(None, d)
 
 
+def _retour(p: Paiement) -> str:
+    if request.values.get("retour") == "transactions" or p.type not in TYPES_PAIEMENTS:
+        return url_for("transactions.liste", mois=_cle(p.date))
+    return url_for(".liste", mois=_cle(p.date))
+
+
 def _paiement_ou_404(pid: int) -> Paiement:
     p = db.session.get(Paiement, pid)
     if not p:
@@ -113,6 +119,8 @@ def _paiement_ou_404(pid: int) -> Paiement:
 @bp.route("/<int:pid>/modifier", methods=["GET", "POST"])
 def modifier(pid):
     p = _paiement_ou_404(pid)
+    if p.source == "import":
+        return redirect(url_for("transactions.classer", pid=p.id))
     if p.supprime:
         flash("Un paiement supprimé ne peut plus être modifié.", "erreur")
         return redirect(url_for(".historique", pid=p.id))
@@ -140,8 +148,8 @@ def supprimer(pid):
             return render_template("paiements/supprimer.html", p=p, erreurs=e.erreurs,
                                    note=request.form.get("note", "")), 422
         flash("Brouillon supprimé." if efface else
-              "Paiement marqué comme supprimé. Il n'est plus compté dans les totaux.", "succes")
-        return redirect(url_for(".liste", mois=cle))
+              "Marqué comme supprimé. Il n'est plus compté dans les totaux.", "succes")
+        return redirect(_retour(p) if not efface else url_for(".liste", mois=cle))
     return render_template("paiements/supprimer.html", p=p, erreurs={}, note="")
 
 
@@ -165,7 +173,7 @@ def generer_ordres():
 def valider():
     mois = parse_mois(request.form.get("mois"))
     try:
-        n = valider_mois(mois)
+        n = valider_mois(mois, TYPES_PAIEMENTS)
     except ErreurValidation as e:
         flash(e.erreurs["montant_chf"], "erreur")
         return redirect(url_for(".liste", mois=_cle(mois)))

@@ -48,6 +48,16 @@
         <select name="annee_fin">{% for a in annees %}<option {{ 'selected' if a == choix.annee_fin }}>{{ a }}</option>{% endfor %}</select></div>
     {% endif %}
 
+    <div class="champ"><label>Mouvements</label>
+      <select name="mouvement">
+        <option value="depenses" {{ 'selected' if f.mouvement == 'depenses' }}>Dépenses</option>
+        <option value="revenus" {{ 'selected' if f.mouvement == 'revenus' }}>Revenus</option>
+        <option value="transferts" {{ 'selected' if f.mouvement == 'transferts' }}>Transferts et arrondis</option>
+      </select></div>
+    <div class="champ"><label>Origine</label>
+      <select name="famille"><option value="">Toutes</option>
+        {% for k, (lib, _) in familles.items() %}<option value="{{ k }}" {{ 'selected' if k == f.famille }}>{{ lib }}</option>{% endfor %}
+      </select></div>
     <div class="champ"><label>Compte</label>
       <select name="compte_id"><option value="">Tous</option>{% for e in comptes %}<option value="{{ e.id }}" {{ 'selected' if e.id == f.compte_id }}>{{ e.nom }}</option>{% endfor %}</select></div>
     <div class="champ"><label>Fournisseur</label>
@@ -112,7 +122,7 @@
   </div>
   <div class="carte"><div class="graphique"><canvas id="graphique"></canvas></div></div>
 </div>
-<p class="aide">Montants en {{ f.unite }}. Les paiements supprimés ne sont jamais comptés.{% if vue != 'synthese' %} Écart positif = dépenses en hausse.{% endif %}</p>
+<p class="aide">Montants en {{ f.unite }}. {{ {'depenses': 'Dépenses : sorties d\'argent, sans les transferts vers vos comptes ni les arrondis.', 'revenus': 'Revenus : salaires, remboursements et autres entrées.', 'transferts': 'Transferts vers vos autres comptes et arrondis épargne.'}[f.mouvement] }} Les paiements supprimés ne sont jamais comptés.{% if vue != 'synthese' %} Écart positif = dépenses en hausse.{% endif %}</p>
 {% endblock %}
 
 {% block scripts %}

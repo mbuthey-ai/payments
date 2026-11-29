@@ -62,6 +62,20 @@ tr.supprime td.barre-texte { text-decoration: line-through; }
 .badge.op { background: #ede9fe; color: #6d28d9; }
 .badge.inactif { background: #f1f5f9; color: var(--doux); }
 .badge.alerte { background: #fee2e2; color: var(--rouge); }
+.badge.rapproche { background: #ccfbf1; color: #0f766e; }
+.badge.importe { background: #f1f5f9; color: #475569; }
+.badge.carte { background: #fce7f3; color: #be185d; }
+.badge.twint { background: #e0e7ff; color: #3730a3; }
+.badge.revenu { background: #dcfce7; color: var(--vert); }
+.badge.transfert { background: #f1f5f9; color: #475569; }
+.badge.neutre { background: #f3f4f6; color: #374151; }
+.badge.nouveau { background: #dbeafe; color: var(--accent-fonce); }
+.badge.incertain { background: #fef3c7; color: var(--orange); }
+.badge.doublon { background: #f1f5f9; color: var(--doux); }
+td.credit { color: var(--vert); }
+.libelle-banque { color: var(--doux); font-size: .8rem; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+tr.ignoree td { opacity: .45; }
+select.compact { padding: .3rem .4rem; font-size: .85rem; }
 
 button, .bouton {
   display: inline-block; font: inherit; font-weight: 600; padding: .5rem .95rem; border-radius: 7px;

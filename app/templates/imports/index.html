@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titre %}Importer un relevé{% endblock %}
+{% block contenu %}
+<h1>Importer un relevé bancaire</h1>
+<form method="post" enctype="multipart/form-data" class="carte">
+  <p class="aide" style="margin-top:0">Fichier CSV du relevé Raiffeisen (e-banking → compte → exporter en CSV). Rien n'est enregistré
+    avant que vous confirmiez l'aperçu. Un même relevé peut être importé plusieurs fois : les lignes déjà importées sont ignorées.</p>
+  {% if erreur %}<div class="flash erreur">{{ erreur }}</div>{% endif %}
+  <div class="formulaire">
+    <div class="champ">
+      <label for="fichier">Fichier CSV</label>
+      <input type="file" name="fichier" id="fichier" accept=".csv,text/csv" required>
+    </div>
+    <div class="champ">
+      <label for="compte_id">Compte</label>
+      <select name="compte_id" id="compte_id">
+        <option value="">Trouver d'après l'IBAN du fichier</option>
+        {% for c in comptes %}<option value="{{ c.id }}" {{ 'selected' if c.id == compte_id }}>{{ c.nom }}{% if c.iban %} ({{ c.iban }}){% endif %}</option>{% endfor %}
+      </select>
+      <p class="aide">Si le compte n'a pas encore d'IBAN, l'IBAN du fichier lui sera attribué.</p>
+    </div>
+  </div>
+  <div class="actions"><button type="submit">Lire le fichier</button></div>
+</form>
+
+<h2>Imports précédents</h2>
+<div class="table-cadre">
+<table>
+  <thead><tr><th>Date</th><th>Fichier</th><th>Compte</th><th>Période</th><th class="nombre">Lignes</th>
+    <th class="nombre">Ajoutées</th><th class="nombre">Rapprochées</th><th>Statut</th></tr></thead>
+  <tbody>
+  {% for i in imports %}
+    <tr>
+      <td>{{ i.date_import|date_fr }}</td>
+      <td>{% if i.statut == 'apercu' %}<a href="{{ url_for('imports.apercu', iid=i.id) }}">{{ i.fichier }}</a>{% else %}{{ i.fichier }}{% endif %}</td>
+      <td>{{ i.compte.nom }}</td>
+      <td>{{ i.periode_debut|date_fr }} – {{ i.periode_fin|date_fr }}</td>
+      <td class="nombre">{{ i.nb_lignes }}</td>
+      <td class="nombre">{{ i.nb_ajoutees }}</td>
+      <td class="nombre">{{ i.nb_rapprochees }}</td>
+      <td>{% if i.statut == 'termine' %}<span class="badge valide">Terminé</span>
+          {% elif i.statut == 'annule' %}<span class="badge inactif">Annulé</span>
+          {% else %}<span class="badge brouillon">Aperçu en attente</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="vide">Aucun import pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

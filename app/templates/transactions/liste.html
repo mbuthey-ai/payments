@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badges, type_badge %}
+{% block titre %}Transactions · {{ mois|mois_fr }}{% endblock %}
+{% block contenu %}
+<div class="barre">
+  <div class="nav-mois">
+    <a class="bouton secondaire" href="{{ url_for('transactions.liste', mois=precedent, famille=famille, compte_id=compte_id) }}" title="Mois précédent">‹</a>
+    <h1>{{ mois|mois_fr }}</h1>
+    <a class="bouton secondaire" href="{{ url_for('transactions.liste', mois=suivant, famille=famille, compte_id=compte_id) }}" title="Mois suivant">›</a>
+  </div>
+  <span class="espace"></span>
+  <a class="bouton secondaire" href="{{ url_for('imports.index') }}">Importer un relevé</a>
+  <a class="bouton" href="{{ url_for('paiements.nouveau', mois=cle) }}">Nouveau paiement</a>
+</div>
+
+<div class="tuiles">
+  <div class="tuile"><div class="libelle">Dépenses</div><div class="valeur">CHF {{ totaux.depenses|montant }}</div></div>
+  <div class="tuile"><div class="libelle">dont carte et Twint</div><div class="valeur">CHF {{ totaux.carte_twint|montant }}</div></div>
+  <div class="tuile"><div class="libelle">Revenus</div><div class="valeur">CHF {{ totaux.revenus|montant }}</div></div>
+  <div class="tuile"><div class="libelle">Transferts et arrondis</div><div class="valeur">CHF {{ totaux.transferts|montant }}</div></div>
+</div>
+
+{% if nb_a_classer %}
+<div class="flash info">{{ nb_a_classer }} transaction(s) sans catégorie ce mois.
+  <a href="{{ url_for('transactions.liste', mois=cle, categorie='a_classer') }}">Les afficher</a></div>
+{% endif %}
+
+<form method="get" class="carte">
+  <input type="hidden" name="mois" value="{{ cle }}">
+  <div class="filtres">
+    <div class="champ"><label>Afficher</label>
+      <select name="famille" onchange="this.form.submit()">
+        <option value="">Toutes les transactions</option>
+        {% for k, (lib, _) in familles.items() %}<option value="{{ k }}" {{ 'selected' if k == famille }}>{{ lib }}</option>{% endfor %}
+      </select></div>
+    <div class="champ"><label>Compte</label>
+      <select name="compte_id" onchange="this.form.submit()"><option value="">Tous</option>
+        {% for e in comptes %}<option value="{{ e.id }}" {{ 'selected' if e.id == compte_id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Catégorie</label>
+      <select name="categorie" onchange="this.form.submit()"><option value="">Toutes</option>
+        <option value="a_classer" {{ 'selected' if categorie == 'a_classer' }}>À classer</option>
+        {% for e in categories %}<option value="{{ e.id }}" {{ 'selected' if categorie == e.id|string }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Recherche</label><input type="text" name="q" value="{{ q }}" placeholder="Migros, Twint…"></div>
+    <div class="champ"><button type="submit">Filtrer</button></div>
+  </div>
+</form>
+
+<div class="table-cadre">
+<table>
+  <thead>
+    <tr><th>Date</th><th>Compte</th><th>Libellé</th><th>Type</th><th>Catégorie</th>
+        <th class="nombre">CHF</th><th>Statut</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for p in lignes %}
+    <tr class="{{ 'supprime' if p.supprime }}">
+      <td class="barre-texte">{{ p.date|date_fr }}</td>
+      <td class="barre-texte">{{ p.compte.nom }}</td>
+      <td class="barre-texte">
+        {{ p.libelle or '—' }}
+        {% if p.libelle_banque and p.libelle_banque != p.libelle %}<div class="libelle-banque" title="{{ p.libelle_banque }}">{{ p.libelle_banque }}</div>{% endif %}
+        {% if p.devise_origine %}<div class="libelle-banque">{{ p.devise_origine }} {{ p.montant_origine|montant }}</div>{% endif %}
+      </td>
+      <td>{{ type_badge(p) }}</td>
+      <td class="barre-texte">{% if p.categorie %}{{ p.categorie.nom }}{% else %}<span class="badge alerte">à classer</span>{% endif %}</td>
+      <td class="nombre barre-texte {{ 'credit' if p.sens == 'credit' }}">{% if p.montant_chf is none %}<span class="badge alerte">à compléter</span>{% else %}{{ p.montant_signe|montant }}{% endif %}</td>
+      <td>{{ badges(p) }}</td>
+      <td class="actions-ligne">
+        {% if not p.supprime %}
+          {% if p.source == 'import' %}<a href="{{ url_for('transactions.classer', pid=p.id) }}">Classer</a>
+          {% else %}<a href="{{ url_for('paiements.modifier', pid=p.id) }}">Modifier</a>{% endif %}
+          <a href="{{ url_for('paiements.supprimer', pid=p.id, retour='transactions') }}">Supprimer</a>
+        {% endif %}
+        {% if p.historique %}<a href="{{ url_for('paiements.historique', pid=p.id) }}">Historique</a>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="vide">Aucune transaction{% if nb_total %} pour ces filtres{% endif %}.
+      {% if not nb_total %}<a href="{{ url_for('imports.index') }}">Importer un relevé</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="barre" style="margin-top:1rem">
+  <span class="aide">Montants négatifs = sorties d'argent. Les transferts vers vos autres comptes et les arrondis ne comptent pas comme dépenses.</span>
+  <span class="espace"></span>
+  {% if nb_brouillons %}
+  <form method="post" action="{{ url_for('transactions.valider') }}" class="enligne"
+        onsubmit="return confirm('Valider les {{ nb_brouillons }} brouillon(s) de {{ mois|mois_fr }} (toutes les transactions) ?')">
+    <input type="hidden" name="mois" value="{{ cle }}">
+    <button type="submit">Valider le mois ({{ nb_brouillons }})</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

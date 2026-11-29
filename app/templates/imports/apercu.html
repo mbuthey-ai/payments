@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_macros.html" import type_badge %}
+{% block titre %}Aperçu de l'import{% endblock %}
+
+{% macro choix_categorie(l) %}
+  <select name="categorie_{{ l.id }}" class="compact">
+    <option value="">À classer</option>
+    {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == l.categorie_id }}>{{ c.nom }}</option>{% endfor %}
+    {% if l.categorie and l.categorie not in categories %}<option value="{{ l.categorie.id }}" selected>{{ l.categorie.nom }}</option>{% endif %}
+  </select>
+  {% if l.fournisseur_id %}<input type="hidden" name="fournisseur_{{ l.id }}" value="{{ l.fournisseur_id }}">{% endif %}
+{% endmacro %}
+
+{% macro montant_ligne(l) %}
+  <span class="{{ 'credit' if l.sens == 'credit' }}">{{ ('' if l.sens == 'credit' else '-') }}{{ l.montant|montant }}</span>
+  {% if l.arrondi %}<div class="libelle-banque">+ arrondi {{ l.arrondi|montant }}</div>{% endif %}
+  {% if l.devise_origine %}<div class="libelle-banque">{{ l.devise_origine }} {{ l.montant_origine|montant }}</div>{% endif %}
+{% endmacro %}
+
+{% macro paiement_resume(p) %}
+  {% if p %}{{ p.date|date_fr }} · {{ p.fournisseur.nom if p.fournisseur else '' }}{% if p.description %} · {{ p.description.libelle }}{% endif %} · CHF {{ p.montant_chf|montant }}
+  <span class="badge {{ p.statut }}">{{ 'Validé' if p.est_valide else 'Brouillon' }}</span>{% endif %}
+{% endmacro %}
+
+{% block contenu %}
+<div class="barre">
+  <h1>Aperçu de l'import</h1>
+  <span class="espace"></span>
+  {% if imp.statut == 'apercu' %}
+  <form method="post" action="{{ url_for('imports.annuler', iid=imp.id) }}" class="enligne">
+    <button type="submit" class="secondaire">Annuler l'import</button>
+  </form>
+  {% endif %}
+</div>
+<div class="carte">
+  <p style="margin-top:0"><strong>{{ imp.fichier }}</strong> · compte {{ imp.compte.nom }} ({{ imp.iban }}) ·
+    du {{ imp.periode_debut|date_fr }} au {{ imp.periode_fin|date_fr }} · {{ imp.nb_lignes }} opérations</p>
+  <div class="barre" style="margin:0">
+    <span class="badge incertain">{{ compte.incertain }} à confirmer</span>
+    <span class="badge nouveau">{{ compte.nouveau }} nouvelles</span>
+    <span class="badge rapproche">{{ compte.rapproche }} déjà saisies (rapprochées)</span>
+    <span class="badge doublon">{{ compte.doublon }} déjà importées</span>
+  </div>
+  <p class="aide">Les arrondis versés au compte épargne sont enregistrés à part, comme « Arrondi épargne ». Rien n'est enregistré avant « Enregistrer l'import ».</p>
+</div>
+
+{% if imp.statut != 'apercu' %}
+  <div class="flash info">Cet import est {{ 'terminé' if imp.statut == 'termine' else 'annulé' }}.</div>
+{% else %}
+<form method="post" action="{{ url_for('imports.confirmer', iid=imp.id) }}">
+
+  {% set incertaines = imp.lignes|selectattr('etat', 'equalto', 'incertain')|list %}
+  {% if incertaines %}
+  <h2>À confirmer ({{ incertaines|length }})</h2>
+  <p class="aide">Même montant qu'un paiement saisi, mais la date ou le fournisseur diffèrent. Dites-moi si c'est le même paiement.</p>
+  <div class="table-cadre"><table>
+    <thead><tr><th>Date</th><th>Ligne du relevé</th><th class="nombre">CHF</th><th>Paiement saisi</th><th>Décision</th><th>Catégorie si nouvelle</th></tr></thead>
+    <tbody>
+    {% for l in incertaines %}
+      <tr>
+        <td>{{ l.date|date_fr }}</td>
+        <td>{{ type_badge(l) }} {{ l.marchand }}<div class="libelle-banque" title="{{ l.libelle }}">{{ l.libelle }}</div></td>
+        <td class="nombre">{{ montant_ligne(l) }}</td>
+        <td>{{ paiement_resume(l.paiement) }}</td>
+        <td><select name="action_{{ l.id }}" class="compact" required>
+          <option value="">— Choisir —</option>
+          <option value="rapprocher">C'est le même paiement</option>
+          <option value="ajouter">Nouvelle transaction</option>
+          <option value="ignorer">Ignorer</option>
+        </select></td>
+        <td>{{ choix_categorie(l) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+
+  {% set nouvelles = imp.lignes|selectattr('etat', 'equalto', 'nouveau')|list %}
+  {% if nouvelles %}
+  <h2>Nouvelles transactions ({{ nouvelles|length }})</h2>
+  <div class="table-cadre"><table>
+    <thead><tr><th>Date</th><th>Ligne du relevé</th><th>Type</th><th class="nombre">CHF</th><th>Catégorie</th><th>Décision</th></tr></thead>
+    <tbody>
+    {% for l in nouvelles %}
+      <tr>
+        <td>{{ l.date|date_fr }}</td>
+        <td>{{ l.marchand }}<div class="libelle-banque" title="{{ l.libelle }}">{{ l.libelle }}</div></td>
+        <td>{{ type_badge(l) }}</td>
+        <td class="nombre">{{ montant_ligne(l) }}</td>
+        <td>{{ choix_categorie(l) }}</td>
+        <td><select name="action_{{ l.id }}" class="compact">
+          <option value="ajouter">Ajouter</option>
+          <option value="ignorer">Ignorer</option>
+        </select></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+
+  {% set rapprochees = imp.lignes|selectattr('etat', 'equalto', 'rapproche')|list %}
+  {% if rapprochees %}
+  <h2>Déjà saisies : rapprochées automatiquement ({{ rapprochees|length }})</h2>
+  <p class="aide">Ces lignes correspondent à un paiement ou un ordre permanent que vous avez saisi : il sera marqué « Rapproché », sans créer de doublon.</p>
+  <div class="table-cadre"><table>
+    <thead><tr><th>Date</th><th>Ligne du relevé</th><th class="nombre">CHF</th><th>Paiement saisi</th><th>Décision</th></tr></thead>
+    <tbody>
+    {% for l in rapprochees %}
+      <tr>
+        <td>{{ l.date|date_fr }}</td>
+        <td>{{ type_badge(l) }} {{ l.marchand }}</td>
+        <td class="nombre">{{ montant_ligne(l) }}</td>
+        <td>{{ paiement_resume(l.paiement) }}</td>
+        <td><select name="action_{{ l.id }}" class="compact">
+          <option value="rapprocher">Rapprocher</option>
+          <option value="ajouter">Nouvelle transaction</option>
+          <option value="ignorer">Ignorer</option>
+        </select>{{ choix_categorie(l)|replace('class="compact"', 'class="compact" hidden') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+
+  {% set doublons = imp.lignes|selectattr('etat', 'equalto', 'doublon')|list %}
+  {% if doublons %}
+  <h2>Déjà importées ({{ doublons|length }})</h2>
+  <details class="carte"><summary>Ces lignes sont déjà dans l'application et seront ignorées.</summary>
+    <ul>{% for l in doublons %}<li>{{ l.date|date_fr }} · {{ l.marchand }} · {{ l.montant|montant }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+
+  <div class="carte barre" style="margin-top:1rem">
+    <label><input type="checkbox" name="memoriser" checked> Retenir les catégories choisies pour les prochains imports</label>
+    <span class="espace"></span>
+    <button type="submit">Enregistrer l'import</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
