@@ -48,7 +48,7 @@
       <td class="barre-texte">{{ p.compte.nom }}</td>
       <td class="barre-texte">{{ p.fournisseur.nom if p.fournisseur else '—' }}</td>
       <td class="barre-texte">{{ p.categorie.nom }}</td>
-      <td class="barre-texte">{{ p.description.libelle }}</td>
+      <td class="barre-texte">{{ p.description.libelle if p.description else '—' }}</td>
       <td>{% if p.type == 'ordre_permanent' %}<span class="badge op">Ordre permanent</span>{% else %}Manuel{% endif %}</td>
       <td class="nombre barre-texte">{{ p.devise }} {{ p.montant|montant }}</td>
       <td class="nombre barre-texte">{% if p.montant_chf is none %}<span class="badge alerte">à compléter</span>{% else %}{{ p.montant_chf|montant }}{% endif %}</td>

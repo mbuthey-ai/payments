@@ -75,7 +75,7 @@ class OrdrePermanent(Horodatage, db.Model):
     compte_id = db.Column(db.Integer, db.ForeignKey("compte.id"), nullable=False)
     fournisseur_id = db.Column(db.Integer, db.ForeignKey("fournisseur.id"), nullable=False)
     categorie_id = db.Column(db.Integer, db.ForeignKey("categorie.id"), nullable=False)
-    description_id = db.Column(db.Integer, db.ForeignKey("description.id"), nullable=False)
+    description_id = db.Column(db.Integer, db.ForeignKey("description.id"))  # facultative
     montant = db.Column(db.Numeric(12, 2), nullable=False)
     devise = db.Column(db.String(3), nullable=False, default="CHF")
     jour_du_mois = db.Column(db.Integer, nullable=False)
@@ -109,7 +109,7 @@ class Paiement(Horodatage, db.Model):
     compte_id = db.Column(db.Integer, db.ForeignKey("compte.id"), nullable=False)
     fournisseur_id = db.Column(db.Integer, db.ForeignKey("fournisseur.id"))
     categorie_id = db.Column(db.Integer, db.ForeignKey("categorie.id"), nullable=False)
-    description_id = db.Column(db.Integer, db.ForeignKey("description.id"), nullable=False)
+    description_id = db.Column(db.Integer, db.ForeignKey("description.id"))  # facultative
     type = db.Column(db.String(20), nullable=False, default="manuel")
     ordre_permanent_id = db.Column(db.Integer, db.ForeignKey("ordre_permanent.id"))
     statut = db.Column(db.String(20), nullable=False, default="brouillon")

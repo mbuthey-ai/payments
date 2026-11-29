@@ -199,3 +199,48 @@ def test_creer_ordre_par_formulaire(client, ref):
     assert o.montant == Decimal("1800")
     r = client.post("/paiements/generer-ordres", data={"mois": "2026-03"})
     assert db.session.query(Paiement).count() == 1
+
+
+def test_description_facultative(client, ref):
+    r = client.post("/paiements/nouveau", data=formulaire(ref, description_id=""))
+    assert r.status_code == 302
+    p = db.session.query(Paiement).one()
+    assert p.description_id is None
+    page = client.get("/paiements/?mois=2026-11").get_data(as_text=True)
+    assert "Swisscom" in page
+    # rapport par description : regroupé sous « (sans description) »
+    r = client.get("/rapports/?vue=synthese&periode=annee&annee=2026&groupe1=description")
+    assert "(sans description)" in r.get_data(as_text=True)
+    # une description choisie doit toujours correspondre au fournisseur + catégorie
+    r = client.post("/paiements/nouveau", data=formulaire(ref, description_id=str(ref["loyer"].id)))
+    assert r.status_code == 422
+    # modification d'un paiement validé : retirer la description est tracé
+    client.post("/paiements/nouveau", data=formulaire(ref))
+    valider_mois(date(2026, 11, 1))
+    p2 = db.session.query(Paiement).filter(Paiement.description_id.is_not(None)).one()
+    r = client.post(f"/paiements/{p2.id}/modifier", data=formulaire(ref, description_id="", note="Pas utile"))
+    assert r.status_code == 302
+    h = db.session.query(PaiementHistorique).one()
+    assert h.anciennes_valeurs["Description"] == {"avant": "Abonnement mobile", "apres": ""}
+    assert client.get(f"/paiements/{p2.id}/historique").status_code == 200
+    assert client.get(f"/paiements/{p.id}/supprimer").status_code == 200
+
+
+def test_ordre_sans_description(client, ref):
+    donnees = {
+        "compte_id": ref["compte"].id, "fournisseur_id": ref["regie"].id, "categorie_id": ref["logement"].id,
+        "description_id": "", "montant": "120", "devise": "CHF", "jour_du_mois": "30",
+        "mois_debut": "2026-12", "mois_fin": "2027-12", "actif": "on"}
+    r = client.post("/ordres-permanents/nouveau", data=donnees)
+    assert r.status_code == 302
+    o = db.session.query(OrdrePermanent).one()
+    assert o.description_id is None
+    assert client.get("/ordres-permanents/").status_code == 200
+    assert client.get(f"/ordres-permanents/{o.id}/modifier").status_code == 200
+    generer_ordres_permanents(date(2026, 12, 1))
+    p = db.session.query(Paiement).one()
+    assert p.description_id is None and p.date == date(2026, 12, 30)
+    assert client.get("/paiements/?mois=2026-12").status_code == 200
+    # une description d'un autre fournisseur reste refusée
+    r = client.post("/ordres-permanents/nouveau", data=dict(donnees, description_id=ref["abo"].id))
+    assert r.status_code == 422

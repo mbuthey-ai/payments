@@ -3,12 +3,12 @@
 {% block titre %}{{ 'Nouvel ordre permanent' if nouveau else 'Modifier l\'ordre permanent' }}{% endblock %}
 {% block contenu %}
 <h1>{{ 'Nouvel ordre permanent' if nouveau else "Modifier l'ordre permanent" }}</h1>
-<form method="post" class="carte" data-saisie>
+<form method="post" class="carte" data-saisie data-description-facultative>
   <div class="formulaire">
     {{ choix('compte_id', 'Compte', comptes, o.compte_id, erreurs, 'comptes', 'Nouveau compte') }}
     {{ choix('fournisseur_id', 'Fournisseur', fournisseurs, o.fournisseur_id, erreurs, 'fournisseurs', 'Nouveau fournisseur') }}
     {{ choix('categorie_id', 'Catégorie', categories, o.categorie_id, erreurs, 'categories', 'Nouvelle catégorie') }}
-    {{ choix('description_id', 'Description', descriptions, o.description_id, erreurs, 'descriptions', 'Nouvelle description') }}
+    {{ choix('description_id', 'Description (facultatif)', descriptions, o.description_id, erreurs, 'descriptions', 'Nouvelle description', vide='— Aucune —') }}
 
     <div class="champ {{ 'en-erreur' if erreurs.get('montant') }}">
       <label for="montant">Montant</label>

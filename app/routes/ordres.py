@@ -45,9 +45,9 @@ def _lire(form, o: OrdrePermanent) -> dict:
     if not o.categorie_id or not db.session.get(Categorie, o.categorie_id):
         e["categorie_id"] = "Choisissez une catégorie."
     desc = db.session.get(Description, o.description_id) if o.description_id else None
-    if not desc:
-        e["description_id"] = "Choisissez une description."
-    elif (desc.fournisseur_id, desc.categorie_id) != (o.fournisseur_id, o.categorie_id):
+    if o.description_id and not desc:  # description facultative
+        e["description_id"] = "Description inconnue."
+    elif desc and (desc.fournisseur_id, desc.categorie_id) != (o.fournisseur_id, o.categorie_id):
         e["description_id"] = "Cette description n'appartient pas à ce fournisseur et cette catégorie."
 
     try:
