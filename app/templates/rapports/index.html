@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block titre %}Rapports{% endblock %}
+{% macro onglet(cle, libelle) %}
+  {% set a = dict(args_export) %}{% set _ = a.update(vue=cle) %}
+  <a href="{{ url_for('rapports.index', **a) }}" class="{{ 'actif' if vue == cle }}">{{ libelle }}</a>
+{% endmacro %}
+{% block contenu %}
+<h1>Rapports</h1>
+<nav class="onglets">
+  {{ onglet('synthese', 'Synthèse') }}
+  {{ onglet('mensuelle', 'Mois par mois') }}
+  {{ onglet('annuelle', 'Année par année') }}
+</nav>
+
+<form method="get" class="carte">
+  <input type="hidden" name="vue" value="{{ vue }}">
+  <div class="filtres">
+    {% if vue == 'synthese' %}
+      <div class="champ"><label>Période</label>
+        <select name="periode" onchange="this.form.submit()">
+          {% for k, v in periodes.items() %}<option value="{{ k }}" {{ 'selected' if k == choix.periode }}>{{ v }}</option>{% endfor %}
+        </select></div>
+      {% if choix.periode in ('mois', 'annee') %}
+        <div class="champ"><label>Année</label>
+          <select name="annee">{% for a in annees %}<option {{ 'selected' if a == choix.annee }}>{{ a }}</option>{% endfor %}</select></div>
+      {% endif %}
+      {% if choix.periode == 'mois' %}
+        <div class="champ"><label>Mois</label>
+          <select name="mois">{% for m in MOIS %}<option value="{{ loop.index }}" {{ 'selected' if loop.index == choix.mois }}>{{ m|capitalize }}</option>{% endfor %}</select></div>
+      {% endif %}
+      {% if choix.periode == 'libre' %}
+        <div class="champ"><label>Du</label><input type="date" name="debut" value="{{ f.debut.isoformat() if f.debut else '' }}"></div>
+        <div class="champ"><label>Au</label><input type="date" name="fin" value="{{ f.fin.isoformat() if f.fin else '' }}"></div>
+      {% endif %}
+      <div class="champ"><label>Regrouper par</label>
+        <select name="groupe1">{% for k, v in groupes.items() %}<option value="{{ k }}" {{ 'selected' if k == choix.groupe1 }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="champ"><label>Puis par</label>
+        <select name="groupe2"><option value="">—</option>{% for k, v in groupes.items() %}<option value="{{ k }}" {{ 'selected' if k == choix.groupe2 }}>{{ v }}</option>{% endfor %}</select></div>
+    {% elif vue == 'mensuelle' %}
+      <div class="champ"><label>Année</label>
+        <select name="annee">{% for a in annees %}<option {{ 'selected' if a == choix.annee }}>{{ a }}</option>{% endfor %}</select></div>
+      <div class="champ"><label>Comparée à</label>
+        <select name="annee_ref">{% for a in annees %}<option {{ 'selected' if a == choix.annee_ref }}>{{ a }}</option>{% endfor %}</select></div>
+    {% else %}
+      <div class="champ"><label>De</label>
+        <select name="annee_debut">{% for a in annees %}<option {{ 'selected' if a == choix.annee_debut }}>{{ a }}</option>{% endfor %}</select></div>
+      <div class="champ"><label>À</label>
+        <select name="annee_fin">{% for a in annees %}<option {{ 'selected' if a == choix.annee_fin }}>{{ a }}</option>{% endfor %}</select></div>
+    {% endif %}
+
+    <div class="champ"><label>Compte</label>
+      <select name="compte_id"><option value="">Tous</option>{% for e in comptes %}<option value="{{ e.id }}" {{ 'selected' if e.id == f.compte_id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Fournisseur</label>
+      <select name="fournisseur_id"><option value="">Tous</option>{% for e in fournisseurs %}<option value="{{ e.id }}" {{ 'selected' if e.id == f.fournisseur_id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Catégorie</label>
+      <select name="categorie_id"><option value="">Toutes</option>{% for e in categories %}<option value="{{ e.id }}" {{ 'selected' if e.id == f.categorie_id }}>{{ e.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Type</label>
+      <select name="type"><option value="">Tous</option>{% for k, v in types.items() %}<option value="{{ k }}" {{ 'selected' if k == f.type }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Devise</label>
+      <select name="devise">
+        <option value="" {{ 'selected' if not f.devise }}>Toutes (en CHF)</option>
+        <option value="CHF" {{ 'selected' if f.devise == 'CHF' }}>CHF seulement</option>
+        <option value="EUR" {{ 'selected' if f.devise == 'EUR' }}>EUR seulement (en EUR)</option>
+      </select></div>
+    <div class="champ"><label>Statut</label>
+      <select name="statut">
+        <option value="" {{ 'selected' if not f.statut }}>Brouillons et validés</option>
+        <option value="valide" {{ 'selected' if f.statut == 'valide' }}>Validés seulement</option>
+      </select></div>
+    <div class="champ"><button type="submit">Afficher</button></div>
+  </div>
+</form>
+
+<div class="barre">
+  <h2 style="margin:0">{{ titre }}</h2>
+  <span class="espace"></span>
+  {% set ax = dict(args_export) %}{% set _ = ax.update(export='xlsx') %}
+  {% set ac = dict(args_export) %}{% set _ = ac.update(export='csv') %}
+  <a class="bouton secondaire" href="{{ url_for('rapports.index', **ax) }}">Exporter Excel</a>
+  <a class="bouton secondaire" href="{{ url_for('rapports.index', **ac) }}">Exporter CSV</a>
+  <button type="button" class="secondaire" id="export-image">Graphique en image</button>
+</div>
+
+<div class="grille-rapport">
+  <div class="table-cadre">
+  <table>
+    {% if vue == 'synthese' %}
+      <thead><tr>{% for e in resultat.entetes %}<th>{{ e }}</th>{% endfor %}<th class="nombre">Nombre</th><th class="nombre">Total {{ f.unite }}</th></tr></thead>
+      <tbody>
+      {% for l in resultat.lignes %}
+        <tr>{% for g in l.groupes %}<td>{{ g }}</td>{% endfor %}<td class="nombre">{{ l.nombre }}</td><td class="nombre">{{ l.total|montant }}</td></tr>
+      {% else %}
+        <tr><td colspan="4" class="vide">Aucun paiement pour ces critères.</td></tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr class="total"><td colspan="{{ resultat.entetes|length }}">Total</td><td class="nombre">{{ resultat.nombre }}</td><td class="nombre">{{ resultat.total|montant }}</td></tr></tfoot>
+    {% else %}
+      <thead><tr><th>{{ resultat.entete }}</th><th class="nombre">{{ resultat.col_a }}</th><th class="nombre">{{ resultat.col_b }}</th><th class="nombre">Écart</th><th class="nombre">Écart %</th></tr></thead>
+      <tbody>
+      {% for l in resultat.lignes %}
+        <tr><td>{{ l.libelle }}</td><td class="nombre">{{ l.a|montant }}</td><td class="nombre">{{ l.b|montant }}</td>
+            <td class="nombre {{ 'positif' if l.delta > 0 else 'negatif' if l.delta < 0 }}">{{ l.delta|montant }}</td>
+            <td class="nombre">{{ l.pct|pourcentage }}</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if resultat.total %}
+      <tfoot><tr class="total"><td>Total</td><td class="nombre">{{ resultat.total.a|montant }}</td><td class="nombre">{{ resultat.total.b|montant }}</td>
+        <td class="nombre">{{ resultat.total.delta|montant }}</td><td class="nombre">{{ resultat.total.pct|pourcentage }}</td></tr></tfoot>
+      {% endif %}
+    {% endif %}
+  </table>
+  </div>
+  <div class="carte"><div class="graphique"><canvas id="graphique"></canvas></div></div>
+</div>
+<p class="aide">Montants en {{ f.unite }}. Les paiements supprimés ne sont jamais comptés.{% if vue != 'synthese' %} Écart positif = dépenses en hausse.{% endif %}</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+(function () {
+  const g = {{ resultat.graphique|tojson }};
+  const couleurs = ["#94a3b8", "#2563eb"];
+  const horizontal = g.type === "categories";
+  const fmt = new Intl.NumberFormat("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const chart = new Chart(document.getElementById("graphique"), {
+    type: "bar",
+    data: {
+      labels: g.labels,
+      datasets: g.series.map((s, i) => ({
+        label: s.nom, data: s.valeurs, borderRadius: 3,
+        backgroundColor: g.series.length > 1 ? couleurs[i % 2] : "#2563eb",
+      })),
+    },
+    options: {
+      indexAxis: horizontal ? "y" : "x",
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: g.series.length > 1 },
+        tooltip: { callbacks: { label: (c) => `${c.dataset.label} ${fmt.format(c.parsed[horizontal ? "x" : "y"])}` } },
+      },
+      scales: {
+        [horizontal ? "x" : "y"]: { beginAtZero: true, ticks: { callback: (v) => fmt.format(v).replace(/\.00$/, "") } },
+        [horizontal ? "y" : "x"]: { grid: { display: false } },
+      },
+    },
+  });
+  document.getElementById("export-image").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = chart.toBase64Image("image/png", 1);
+    a.download = "graphique.png";
+    a.click();
+  });
+})();
+</script>
+{% endblock %}

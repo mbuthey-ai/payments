@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Paiements{% endblock %} · Mes paiements</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="entete">
+    <a class="marque" href="{{ url_for('paiements.liste') }}">Mes paiements</a>
+    <nav>
+      {% set ep = request.endpoint or '' %}
+      <a href="{{ url_for('paiements.liste') }}" class="{{ 'actif' if ep.startswith('paiements.') }}">Paiements</a>
+      <a href="{{ url_for('ordres.liste') }}" class="{{ 'actif' if ep.startswith('ordres.') }}">Ordres permanents</a>
+      <a href="{{ url_for('rapports.index') }}" class="{{ 'actif' if ep.startswith('rapports.') }}">Rapports</a>
+      <span class="sep"></span>
+      <a href="{{ url_for('referentiels.liste', cle='comptes') }}" class="{{ 'actif' if request.view_args and request.view_args.get('cle') == 'comptes' }}">Comptes</a>
+      <a href="{{ url_for('referentiels.liste', cle='fournisseurs') }}" class="{{ 'actif' if request.view_args and request.view_args.get('cle') == 'fournisseurs' }}">Fournisseurs</a>
+      <a href="{{ url_for('referentiels.liste', cle='categories') }}" class="{{ 'actif' if request.view_args and request.view_args.get('cle') == 'categories' }}">Catégories</a>
+      <a href="{{ url_for('referentiels.descriptions') }}" class="{{ 'actif' if ep == 'referentiels.descriptions' }}">Descriptions</a>
+    </nav>
+  </header>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+    {% endwith %}
+    {% block contenu %}{% endblock %}
+  </main>
+  <dialog id="dialogue-ajout">
+    <form method="dialog" id="form-ajout">
+      <h3 id="ajout-titre">Ajouter</h3>
+      <input type="text" id="ajout-nom" autocomplete="off" required>
+      <p class="erreur" id="ajout-erreur"></p>
+      <div class="actions">
+        <button type="button" class="secondaire" id="ajout-annuler">Annuler</button>
+        <button type="submit" id="ajout-ok">Ajouter</button>
+      </div>
+    </form>
+  </dialog>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

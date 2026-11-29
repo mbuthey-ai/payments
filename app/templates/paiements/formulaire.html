@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import choix, erreur, badges %}
+{% block titre %}{{ 'Modifier le paiement' if paiement else 'Nouveau paiement' }}{% endblock %}
+{% block contenu %}
+<div class="barre">
+  <h1>{{ 'Modifier le paiement' if paiement else 'Nouveau paiement' }}</h1>
+  {% if paiement %}{{ badges(paiement) }}{% endif %}
+</div>
+{% if erreurs.get('_') %}<div class="flash erreur">{{ erreurs['_'] }}</div>{% endif %}
+<form method="post" class="carte" data-saisie>
+  <div class="formulaire">
+    {{ choix('compte_id', 'Compte', comptes, d.compte_id, erreurs, 'comptes', 'Nouveau compte') }}
+
+    <div class="champ {{ 'en-erreur' if erreurs.get('date') }}">
+      <label for="date">Date</label>
+      <input type="date" name="date" id="date" value="{{ d.date.isoformat() if d.date else '' }}">
+      {{ erreur(erreurs, 'date') }}
+    </div>
+
+    {{ choix('fournisseur_id', 'Fournisseur', fournisseurs, d.fournisseur_id, erreurs, 'fournisseurs', 'Nouveau fournisseur') }}
+    {{ choix('categorie_id', 'Catégorie', categories, d.categorie_id, erreurs, 'categories', 'Nouvelle catégorie') }}
+
+    <div class="plein">
+    {{ choix('description_id', 'Description', descriptions, d.description_id, erreurs, 'descriptions', 'Nouvelle description') }}
+    <p class="aide">La liste dépend du fournisseur et de la catégorie choisis.</p>
+    </div>
+
+    <div class="champ {{ 'en-erreur' if erreurs.get('montant') }}">
+      <label for="montant">Montant</label>
+      <input type="text" inputmode="decimal" name="montant" id="montant" placeholder="0.00"
+             value="{{ d.montant if d.montant is not none else '' }}">
+      {{ erreur(erreurs, 'montant') }}
+    </div>
+
+    <div class="champ">
+      <label for="devise">Devise</label>
+      <select name="devise" id="devise">
+        {% for dv in devises %}<option value="{{ dv }}" {{ 'selected' if dv == d.devise }}>{{ dv }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="champ {{ 'en-erreur' if erreurs.get('montant_chf') }}" id="bloc-montant-chf">
+      <label for="montant_chf">Montant CHF</label>
+      <input type="text" inputmode="decimal" name="montant_chf" id="montant_chf" placeholder="0.00"
+             value="{{ d.montant_chf if d.montant_chf is not none and d.devise == 'EUR' else '' }}">
+      <p class="aide">Le montant débité en CHF, tel qu'il apparaît dans votre e-banking.</p>
+      {{ erreur(erreurs, 'montant_chf') }}
+    </div>
+
+    <div class="champ">
+      <label>Type</label>
+      <div class="radios">
+        {% for cle, lib in types.items() %}
+          <label><input type="radio" name="type" value="{{ cle }}" {{ 'checked' if cle == d.type }}> {{ lib }}</label>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if paiement and paiement.est_valide %}
+    <div class="plein note-validee champ {{ 'en-erreur' if erreurs.get('note') }}">
+      <label for="note">Note de modification (obligatoire)</label>
+      <textarea name="note" id="note" placeholder="Pourquoi ce paiement validé est-il modifié ?">{{ note }}</textarea>
+      <p class="aide">Ce paiement est validé. Les anciennes valeurs seront gardées dans l'historique avec cette note.</p>
+      {{ erreur(erreurs, 'note') }}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="actions">
+    {% set jour_retour = paiement.date if paiement else d.date %}
+    <a class="bouton secondaire" href="{{ url_for('paiements.liste', mois=jour_retour.strftime('%Y-%m') if jour_retour else none) }}">Annuler</a>
+    {% if not paiement %}<button type="submit" name="continuer" value="1" class="secondaire">Enregistrer et saisir un autre</button>{% endif %}
+    <button type="submit">Enregistrer</button>
+  </div>
+</form>
+{% endblock %}

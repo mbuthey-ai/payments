@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titre %}Ordres permanents{% endblock %}
+{% block contenu %}
+<div class="barre">
+  <h1>Ordres permanents</h1>
+  <span class="espace"></span>
+  <a class="bouton" href="{{ url_for('ordres.nouveau') }}">Nouvel ordre permanent</a>
+</div>
+<p class="aide" style="margin-bottom:1rem">Saisissez vos ordres permanents en début d'année. Chaque mois, le bouton
+  « Générer les ordres permanents » de la page Paiements crée les paiements du mois. Modifier un montant ici ne change
+  pas les paiements déjà générés.</p>
+<div class="table-cadre">
+<table>
+  <thead>
+    <tr><th>Jour</th><th>Compte</th><th>Fournisseur</th><th>Catégorie</th><th>Description</th>
+        <th class="nombre">Montant</th><th>Période</th><th>Statut</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for o in ordres %}
+    <tr>
+      <td>{{ o.jour_du_mois }}</td>
+      <td>{{ o.compte.nom }}</td>
+      <td>{{ o.fournisseur.nom }}</td>
+      <td>{{ o.categorie.nom }}</td>
+      <td>{{ o.description.libelle }}</td>
+      <td class="nombre">{{ o.devise }} {{ o.montant|montant }}</td>
+      <td>dès {{ o.mois_debut|mois_fr }}{% if o.mois_fin %} jusqu'à {{ o.mois_fin|mois_fr }}{% endif %}</td>
+      <td>{% if o.actif %}<span class="badge valide">Actif</span>{% else %}<span class="badge inactif">Inactif</span>{% endif %}</td>
+      <td class="actions-ligne"><a href="{{ url_for('ordres.modifier', oid=o.id) }}">Modifier</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9" class="vide">Aucun ordre permanent pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+  {% set actifs = ordres|selectattr('actif')|selectattr('devise', 'equalto', 'CHF')|list %}
+  {% if actifs %}
+  <tfoot><tr class="total"><td colspan="5">Total mensuel des ordres actifs en CHF</td>
+    <td class="nombre">CHF {{ actifs|sum(attribute='montant')|montant }}</td><td colspan="3"></td></tr></tfoot>
+  {% endif %}
+</table>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import choix, erreur %}
+{% block titre %}{{ 'Nouvel ordre permanent' if nouveau else 'Modifier l\'ordre permanent' }}{% endblock %}
+{% block contenu %}
+<h1>{{ 'Nouvel ordre permanent' if nouveau else "Modifier l'ordre permanent" }}</h1>
+<form method="post" class="carte" data-saisie>
+  <div class="formulaire">
+    {{ choix('compte_id', 'Compte', comptes, o.compte_id, erreurs, 'comptes', 'Nouveau compte') }}
+    {{ choix('fournisseur_id', 'Fournisseur', fournisseurs, o.fournisseur_id, erreurs, 'fournisseurs', 'Nouveau fournisseur') }}
+    {{ choix('categorie_id', 'Catégorie', categories, o.categorie_id, erreurs, 'categories', 'Nouvelle catégorie') }}
+    {{ choix('description_id', 'Description', descriptions, o.description_id, erreurs, 'descriptions', 'Nouvelle description') }}
+
+    <div class="champ {{ 'en-erreur' if erreurs.get('montant') }}">
+      <label for="montant">Montant</label>
+      <input type="text" inputmode="decimal" name="montant" id="montant" value="{{ o.montant if o.montant is not none else '' }}">
+      {{ erreur(erreurs, 'montant') }}
+      {% if not nouveau %}<p class="aide">Un nouveau montant s'applique aux prochains mois générés seulement.</p>{% endif %}
+    </div>
+    <div class="champ">
+      <label for="devise">Devise</label>
+      <select name="devise" id="devise">
+        {% for dv in devises %}<option value="{{ dv }}" {{ 'selected' if dv == o.devise }}>{{ dv }}</option>{% endfor %}
+      </select>
+      <p class="aide">Pour un ordre en EUR, le montant CHF sera à compléter chaque mois.</p>
+    </div>
+    <div class="champ {{ 'en-erreur' if erreurs.get('jour_du_mois') }}">
+      <label for="jour_du_mois">Jour du mois</label>
+      <input type="number" min="1" max="31" name="jour_du_mois" id="jour_du_mois" value="{{ o.jour_du_mois or '' }}">
+      <p class="aide">31 = dernier jour du mois pour les mois plus courts.</p>
+      {{ erreur(erreurs, 'jour_du_mois') }}
+    </div>
+    <div class="champ">
+      <label><input type="checkbox" name="actif" {{ 'checked' if o.actif }}> Actif</label>
+    </div>
+    <div class="champ {{ 'en-erreur' if erreurs.get('mois_debut') }}">
+      <label for="mois_debut">Premier mois</label>
+      <input type="month" name="mois_debut" id="mois_debut" value="{{ o.mois_debut.strftime('%Y-%m') if o.mois_debut else '' }}">
+      {{ erreur(erreurs, 'mois_debut') }}
+    </div>
+    <div class="champ {{ 'en-erreur' if erreurs.get('mois_fin') }}">
+      <label for="mois_fin">Dernier mois (facultatif)</label>
+      <input type="month" name="mois_fin" id="mois_fin" value="{{ o.mois_fin.strftime('%Y-%m') if o.mois_fin else '' }}">
+      {{ erreur(erreurs, 'mois_fin') }}
+    </div>
+  </div>
+  <div class="actions">
+    <a class="bouton secondaire" href="{{ url_for('ordres.liste') }}">Annuler</a>
+    <button type="submit">Enregistrer</button>
+  </div>
+</form>
+{% endblock %}

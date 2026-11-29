@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import erreur %}
+{% block titre %}Supprimer le paiement{% endblock %}
+{% block contenu %}
+<h1>Supprimer le paiement</h1>
+{% if erreurs.get('_') %}<div class="flash erreur">{{ erreurs['_'] }}</div>{% endif %}
+<div class="carte">
+  <p><strong>{{ p.date|date_fr }}</strong> · {{ p.compte.nom }} · {{ p.fournisseur.nom if p.fournisseur else '—' }} ·
+     {{ p.categorie.nom }} · {{ p.description.libelle }} · <strong>{{ p.devise }} {{ p.montant|montant }}</strong></p>
+  <form method="post">
+    {% if p.est_valide %}
+      <div class="note-validee champ {{ 'en-erreur' if erreurs.get('note') }}">
+        <label for="note">Note de suppression (obligatoire)</label>
+        <textarea name="note" id="note" placeholder="Pourquoi ce paiement est-il supprimé ?">{{ note }}</textarea>
+        <p class="aide">Ce paiement est validé : il sera gardé, barré et marqué « Supprimé », et ne comptera plus dans les totaux.</p>
+        {{ erreur(erreurs, 'note') }}
+      </div>
+    {% else %}
+      <p>Ce paiement est un brouillon : il sera effacé définitivement.</p>
+    {% endif %}
+    <div class="actions">
+      <a class="bouton secondaire" href="{{ url_for('paiements.liste', mois=p.date.strftime('%Y-%m')) }}">Annuler</a>
+      <button type="submit" class="danger">Supprimer</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

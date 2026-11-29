@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badges %}
+{% block titre %}Historique du paiement{% endblock %}
+{% block contenu %}
+<div class="barre">
+  <h1>Historique du paiement</h1>
+  {{ badges(p) }}
+  <span class="espace"></span>
+  <a class="bouton secondaire" href="{{ url_for('paiements.liste', mois=p.date.strftime('%Y-%m')) }}">Retour au mois</a>
+</div>
+<div class="carte">
+  <p><strong>{{ p.date|date_fr }}</strong> · {{ p.compte.nom }} · {{ p.fournisseur.nom if p.fournisseur else '—' }} ·
+     {{ p.categorie.nom }} · {{ p.description.libelle }} · <strong>{{ p.devise }} {{ p.montant|montant }}</strong></p>
+  <p class="aide">Saisi le {{ p.created_at|date_fr }}{% if p.valide_le %} · validé le {{ p.valide_le|date_fr }}{% endif %}</p>
+</div>
+
+{% for h in p.historique %}
+<div class="historique-entree {{ h.action }}">
+  <div><strong>{{ 'Suppression' if h.action == 'suppression' else 'Modification' }}</strong>
+       <span class="quand">le {{ h.date|date_fr }}</span></div>
+  <div>Note : {{ h.note }}</div>
+  {% if h.action == 'modification' %}
+  <div class="table-cadre">
+  <table>
+    <thead><tr><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th></tr></thead>
+    <tbody>
+    {% for champ, v in h.anciennes_valeurs.items() %}
+      <tr><td>{{ champ }}</td><td>{{ v.avant }}</td><td>{{ v.apres }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% else %}
+<p class="vide">Aucune modification depuis la validation.</p>
+{% endfor %}
+{% endblock %}

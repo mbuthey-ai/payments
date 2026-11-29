@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titre %}{{ pluriel }}{% endblock %}
+{% block contenu %}
+<h1>{{ pluriel }}</h1>
+<form method="post" class="carte barre">
+  <input type="hidden" name="action" value="ajouter">
+  <input type="text" name="nom" placeholder="Nom" required style="max-width:280px">
+  {% if cle == 'comptes' %}
+    <input type="text" name="banque" placeholder="Banque" style="max-width:200px">
+    <input type="text" name="iban" placeholder="IBAN" style="max-width:260px">
+    <select name="devise_defaut" style="max-width:100px">{% for d in devises %}<option>{{ d }}</option>{% endfor %}</select>
+  {% endif %}
+  <button type="submit">Ajouter</button>
+</form>
+{% for e in elements %}<form method="post" id="f{{ e.id }}"><input type="hidden" name="id" value="{{ e.id }}"></form>{% endfor %}
+<div class="table-cadre">
+<table>
+  <thead><tr><th>Nom</th>{% if cle == 'comptes' %}<th>Banque</th><th>IBAN</th><th>Devise</th>{% endif %}<th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for e in elements %}
+    <tr>
+      <td><input type="text" name="nom" value="{{ e.nom }}" form="f{{ e.id }}"></td>
+      {% if cle == 'comptes' %}
+        <td><input type="text" name="banque" value="{{ e.banque or '' }}" form="f{{ e.id }}"></td>
+        <td><input type="text" name="iban" value="{{ e.iban or '' }}" form="f{{ e.id }}"></td>
+        <td><select name="devise_defaut" form="f{{ e.id }}">{% for d in devises %}<option {{ 'selected' if d == e.devise_defaut }}>{{ d }}</option>{% endfor %}</select></td>
+      {% endif %}
+      <td>{% if e.actif %}<span class="badge valide">Actif</span>{% else %}<span class="badge inactif">Inactif</span>{% endif %}</td>
+      <td class="actions-ligne">
+        <button type="submit" name="action" value="renommer" form="f{{ e.id }}" class="lien">Enregistrer</button>
+        <button type="submit" name="action" value="basculer" form="f{{ e.id }}" class="lien {{ 'danger' if e.actif }}">{{ 'Désactiver' if e.actif else 'Réactiver' }}</button>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="vide">Rien pour l'instant.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="aide">Un élément désactivé reste dans les anciens paiements et les rapports, mais n'apparaît plus dans les listes de saisie.</p>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titre %}Descriptions{% endblock %}
+{% block contenu %}
+<h1>Descriptions</h1>
+<p class="aide" style="margin-bottom:1rem">Chaque description est proposée pour un fournisseur et une catégorie précis.</p>
+<form method="post" class="carte barre">
+  <input type="hidden" name="action" value="ajouter">
+  <select name="fournisseur_id" required style="max-width:220px">
+    <option value="">Fournisseur</option>
+    {% for f in fournisseurs %}<option value="{{ f.id }}" {{ 'selected' if f.id == fid }}>{{ f.nom }}</option>{% endfor %}
+  </select>
+  <select name="categorie_id" required style="max-width:220px">
+    <option value="">Catégorie</option>
+    {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == cid }}>{{ c.nom }}</option>{% endfor %}
+  </select>
+  <input type="text" name="libelle" placeholder="Libellé" required style="max-width:300px">
+  <button type="submit">Ajouter</button>
+</form>
+<form method="get" class="barre">
+  <select name="fournisseur_id" onchange="this.form.submit()" style="max-width:220px">
+    <option value="">Tous les fournisseurs</option>
+    {% for f in fournisseurs %}<option value="{{ f.id }}" {{ 'selected' if f.id == fid }}>{{ f.nom }}</option>{% endfor %}
+  </select>
+  <select name="categorie_id" onchange="this.form.submit()" style="max-width:220px">
+    <option value="">Toutes les catégories</option>
+    {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == cid }}>{{ c.nom }}</option>{% endfor %}
+  </select>
+</form>
+{% for e in elements %}<form method="post" id="d{{ e.id }}"><input type="hidden" name="id" value="{{ e.id }}"></form>{% endfor %}
+<div class="table-cadre">
+<table>
+  <thead><tr><th>Fournisseur</th><th>Catégorie</th><th>Libellé</th><th>Statut</th><th></th></tr></thead>
+  <tbody>
+  {% for e in elements %}
+    <tr>
+      <td>{{ e.fournisseur.nom }}</td>
+      <td>{{ e.categorie.nom }}</td>
+      <td><input type="text" name="nom" value="{{ e.libelle }}" form="d{{ e.id }}"></td>
+      <td>{% if e.actif %}<span class="badge valide">Active</span>{% else %}<span class="badge inactif">Inactive</span>{% endif %}</td>
+      <td class="actions-ligne">
+        <button type="submit" name="action" value="renommer" form="d{{ e.id }}" class="lien">Enregistrer</button>
+        <button type="submit" name="action" value="basculer" form="d{{ e.id }}" class="lien {{ 'danger' if e.actif }}">{{ 'Désactiver' if e.actif else 'Réactiver' }}</button>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="vide">Aucune description.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}
